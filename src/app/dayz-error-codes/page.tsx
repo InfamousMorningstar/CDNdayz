@@ -3,7 +3,7 @@ import { DayzErrorCodesClient } from '@/components/error-codes/DayzErrorCodesCli
 import './errors.css';
 
 export const metadata: Metadata = {
-  title: 'DayZ Error Codes | CDN',
+  title: 'DayZ Error Codes', alternates: { canonical: '/dayz-error-codes' },
   description:
     'Search and troubleshoot DayZ warning and error codes with causes, recommended fixes, and documentation confidence levels.'
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Component, useState, type ReactNode } from 'react';
+import { Activity, Component, useEffect, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { ChartNoAxesCombined, List } from 'lucide-react';
 import { ServerList } from '@/components/server/ServerList';
@@ -31,7 +31,18 @@ class AnalyticsBoundary extends Component<{ children: ReactNode }, { unavailable
 }
 
 export function ServerWorkspace() {
-  const [analytics, setAnalytics] = useState(false);
+  const [analytics, setView] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after hydration
+    setView(new URLSearchParams(window.location.search).get('view') === 'analytics');
+  }, []);
+  function setAnalytics(active: boolean) {
+    setView(active);
+    const url = new URL(window.location.href);
+    if (active) url.searchParams.set('view', 'analytics');
+    else url.searchParams.delete('view');
+    window.history.replaceState(window.history.state, '', url);
+  }
 
   return (
     <>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Shield, Hammer, MessageSquare, AlertTriangle, BookOpen, Terminal, Construction, Users, Home, ExternalLink, Cpu, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -47,6 +47,14 @@ const chapters = {
 } as const;
 
 const chapterOrder: Tab[] = ['general', 'building', 'scifi'];
+
+// Which chapter a #hash belongs to: a chapter key itself or one of its section ids.
+function chapterForHash(hash: string): Tab | null {
+  const id = hash.slice(1);
+  if (!id) return null;
+  if ((chapterOrder as string[]).includes(id)) return id as Tab;
+  return chapterOrder.find((tab) => chapters[tab].links.some(([linkId]) => linkId === id)) ?? null;
+}
 
 const faqData = {
   gameplay: [
@@ -160,6 +168,21 @@ export function RulesClient() {
   const [activeTab, setActiveTab] = useState<Tab>('general');
   const [faqQuery, setFaqQuery] = useState('');
 
+  // Only the active chapter is rendered, so links like /rules#pvp-rules need
+  // to open the right chapter first and then scroll once it has rendered.
+  useEffect(() => {
+    function openFromHash() {
+      const tab = chapterForHash(location.hash);
+      if (!tab) return;
+      setActiveTab(tab);
+      const id = location.hash.slice(1);
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    }
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
+  }, []);
+
   const filterFaq = (items: readonly { question: string; answer: string }[]) => {
     const query = faqQuery.trim().toLowerCase();
     if (!query) return items;
@@ -186,7 +209,10 @@ export function RulesClient() {
                 type="button"
                 aria-pressed={activeTab === chapter}
                 aria-controls="handbook-chapter"
-                onClick={() => setActiveTab(chapter)}
+                onClick={() => {
+                  setActiveTab(chapter);
+                  window.history.replaceState(null, '', '#' + chapter);
+                }}
               >
                 <Icon size={17} aria-hidden="true" /> {label}
               </button>
@@ -210,7 +236,7 @@ export function RulesClient() {
             <div key="general" className="handbook-policy space-y-8">
               <section id="hardcore" className="handbook-policy-section handbook-alert">
                 <div className="flex items-center gap-3 mb-4">
-                  <AlertTriangle className="text-red-400 w-6 h-6" />
+                  <AlertTriangle className="text-red-600 dark:text-red-400 w-6 h-6" />
                   <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Hardcore Server Rules</h2>
                 </div>
 
@@ -290,7 +316,7 @@ export function RulesClient() {
                     </Button>
                   </DiscordLink>
                   <div className="bg-gray-100 dark:bg-black/40 p-4 rounded border border-gray-200 dark:border-white/5 mb-4 font-mono text-xs text-gray-600 dark:text-neutral-300">
-                    <p className="text-neutral-500 mb-2 border-b border-white/5 pb-1 uppercase tracking-widest font-bold text-[10px]">Required Layout</p>
+                    <p className="text-neutral-500 mb-2 border-b border-gray-200 dark:border-white/5 pb-1 uppercase tracking-widest font-bold text-[10px]">Required Layout</p>
                     <p>Game: Server Name/Map</p>
                     <p>Issue: Description</p>
                     <p>Location on the map (if needed):</p>
@@ -312,32 +338,32 @@ export function RulesClient() {
 
                 <section id="important-notes" className="handbook-policy-section md:col-span-2">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
-                    <AlertTriangle className="text-amber-400 w-6 h-6" />
+                    <AlertTriangle className="text-amber-700 dark:text-amber-400 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Important Notes</h2>
                   </div>
                   <ul className="space-y-4 text-sm text-gray-600 dark:text-neutral-300">
                     <li className="flex gap-3">
-                      <span className="text-amber-400">•</span>
+                      <span className="text-amber-700 dark:text-amber-400">•</span>
                       <span>Items, helis, and vehicles are not replaceable. Admins will not log in to fix or un-flip vehicles; use a vehicle recovery cone instead (available at trader).</span>
                     </li>
                     <li className="flex gap-3">
-                      <span className="text-amber-400">•</span>
+                      <span className="text-amber-700 dark:text-amber-400">•</span>
                       <span>DayZ vehicles are unstable at the best of times. Be aware of what you are risking before something, or someone, goes sideways at 150 km/h.</span>
                     </li>
                     <li className="flex gap-3">
-                      <span className="text-amber-400">•</span>
+                      <span className="text-amber-700 dark:text-amber-400">•</span>
                       <span>Items lost during restarts are not replaced. All servers give timed warnings so you can get yourself safe before the restart hits.</span>
                     </li>
                     <li className="flex gap-3">
-                      <span className="text-amber-400">•</span>
+                      <span className="text-amber-700 dark:text-amber-400">•</span>
                       <span>Our admins are on throughout the day, but not all day, so please be patient when making a ticket.</span>
                     </li>
                     <li className="flex gap-3">
-                      <span className="text-amber-400">•</span>
+                      <span className="text-amber-700 dark:text-amber-400">•</span>
                       <span>Do not DM admins unless they tell you otherwise, and do not join admin voice chats to ask for something that should be handled in a ticket.</span>
                     </li>
                     <li className="flex gap-3">
-                      <span className="text-amber-400">•</span>
+                      <span className="text-amber-700 dark:text-amber-400">•</span>
                       <span>The ticket system is for us as much as it is for you. It helps us track bugs and issues, and skipping that process breaks that workflow. Tickets can be made in Discord in the open-a-ticket channel.</span>
                     </li>
                   </ul>
@@ -399,7 +425,7 @@ export function RulesClient() {
                   </div>
                   
                   {/* Admin Rights */}
-                  <div className="pt-6 border-t border-white/5">
+                  <div className="pt-6 border-t border-gray-200 dark:border-white/5">
                     <h3 className="text-lg font-bold text-red-500 mb-3 flex items-center gap-2">
                         <AlertTriangle size={16} /> Admin Rights
                     </h3>
@@ -434,14 +460,14 @@ export function RulesClient() {
                   <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="bg-red-950/10 border border-red-500/20 p-4 rounded">
-                        <h3 className="font-bold text-red-400 mb-2">Military Areas</h3>
+                        <h3 className="font-bold text-red-600 dark:text-red-400 mb-2">Military Areas</h3>
                         <ul className="text-sm text-gray-600 dark:text-neutral-300 space-y-2">
                           <li><strong className="text-gray-900 dark:text-white">1000m</strong> - Large Areas (2+ buildings/tents)</li>
                           <li><strong className="text-gray-900 dark:text-white">500m</strong> - Smaller Areas (2 or fewer tents)</li>
                         </ul>
                       </div>
                       <div className="bg-amber-950/10 border border-amber-500/20 p-4 rounded">
-                        <h3 className="font-bold text-amber-400 mb-2">Traders & Missions</h3>
+                        <h3 className="font-bold text-amber-700 dark:text-amber-400 mb-2">Traders & Missions</h3>
                         <ul className="text-sm text-gray-600 dark:text-neutral-300 space-y-2">
                           <li><strong className="text-gray-900 dark:text-white">1000m</strong> - All Traders (General)</li>
                           <li><strong className="text-gray-900 dark:text-white">500m</strong> - Namalsk Traders Only</li>
@@ -478,15 +504,15 @@ export function RulesClient() {
                   </div>
                   <div className="space-y-4">
                     <div>
-                      <Badge variant="outline" className="mb-2 text-red-400 border-red-500/30">Expansion Building</Badge>
+                      <Badge variant="outline" className="mb-2 text-red-600 dark:text-red-400 border-red-500/30">Expansion Building</Badge>
                       <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('expansion').join(', ')}</p>
                     </div>
                     <div>
-                      <Badge variant="outline" className="mb-2 text-amber-400 border-amber-500/30">Base Building Plus</Badge>
+                      <Badge variant="outline" className="mb-2 text-amber-700 dark:text-amber-400 border-amber-500/30">Base Building Plus</Badge>
                       <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('bbp').join(', ')}</p>
                     </div>
                     <div>
-                      <Badge variant="outline" className="mb-2 text-emerald-400 border-emerald-500/30">No Mod</Badge>
+                      <Badge variant="outline" className="mb-2 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">No Mod</Badge>
                       <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('vanilla').join(', ')}</p>
                     </div>
                     <div className="pt-2">
@@ -500,7 +526,7 @@ export function RulesClient() {
 
               <section id="territory-setup" className="handbook-policy-section md:col-span-2">
                 <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
-                  <BookOpen className="text-blue-400 w-6 h-6" />
+                  <BookOpen className="text-blue-700 dark:text-blue-400 w-6 h-6" />
                   <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Territory Setup</h2>
                 </div>
                 <div className="rounded border border-blue-500/20 bg-blue-500/10 p-4 text-sm text-blue-900 dark:text-blue-100/90 flex gap-3">
@@ -520,17 +546,17 @@ export function RulesClient() {
                   </div>
                   <div className="space-y-6">
                     <div>
-                      <h3 className="text-lg font-bold mb-2 text-red-400">Type 1: Purchasable</h3>
+                      <h3 className="text-lg font-bold mb-2 text-red-600 dark:text-red-400">Type 1: Purchasable</h3>
                       <ol className="list-decimal list-inside text-sm text-gray-700 dark:text-neutral-300 space-y-1 ml-2">
                         <li>Buy Kit & 2 Territory Flags from Building Trader.</li>
                         <li>Place Main Flag & create territory.</li>
-                        <li>Place Bunker – <span className="text-red-400">Must be on solid ground or a ground floor.</span> If you try anything else, you risk falling under the structure or into rocks when exiting.</li>
+                        <li>Place Bunker – <span className="text-red-600 dark:text-red-400">Must be on solid ground or a ground floor.</span> If you try anything else, you risk falling under the structure or into rocks when exiting.</li>
                         <li>Open lid to attach CodeLock.</li>
                         <li>Enter & place 2nd Flag (Use similar name with a 1 or 2 added at the end).</li>
                       </ol>
                     </div>
                     <div>
-                      <h3 className="text-lg font-bold mb-2 text-red-400">Type 2: Crafted</h3>
+                      <h3 className="text-lg font-bold mb-2 text-red-600 dark:text-red-400">Type 2: Crafted</h3>
                       <div className="text-sm text-gray-500 dark:text-neutral-400 mb-2">
                         <strong className="text-gray-900 dark:text-white block mb-1">Equipment Needed:</strong>
                         <ul className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
@@ -594,8 +620,8 @@ export function RulesClient() {
                       </p>
                       <ol className="list-decimal list-inside text-sm text-gray-600 dark:text-neutral-300 space-y-1 ml-2">
                         <li>Buy & Place in a valid location.</li>
-                        <li>Look at door & select <strong className="text-gray-900 dark:text-white">"Claim House"</strong> from scroll options.</li>
-                        <li>Use "Invite Members" from scroll options to give access.</li>
+                        <li>Look at door & select <strong className="text-gray-900 dark:text-white">&quot;Claim House&quot;</strong> from scroll options.</li>
+                        <li>Use &quot;Invite Members&quot; from scroll options to give access.</li>
                       </ol>
                     </div>
                     <div>
@@ -615,7 +641,7 @@ export function RulesClient() {
                         </li>
                         <li className="flex gap-2">
                           <span className="text-red-500">•</span>
-                          <span><strong>Dono Bases:</strong> Do not move into unoccupied "premade" bases. These are donation-based. Open a ticket in #support if interested.</span>
+                          <span><strong>Dono Bases:</strong> Do not move into unoccupied &quot;premade&quot; bases. These are donation-based. Open a ticket in #support if interested.</span>
                         </li>
                       </ul>
                     </div>
@@ -629,21 +655,21 @@ export function RulesClient() {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 <section id="banov-archive" className="handbook-policy-section handbook-archive lg:col-span-2">
                   <div className="flex items-center gap-2 mb-2">
-                    <Cpu className="text-violet-400 w-5 h-5 shrink-0" />
+                    <Cpu className="text-violet-700 dark:text-violet-400 w-5 h-5 shrink-0" />
                     <h2 className="text-xl font-heading font-bold text-gray-900 dark:text-white">Sci-fi Banov archive</h2>
-                    <Badge variant="outline" className="ml-auto border-violet-500/40 text-violet-400 bg-violet-500/10 text-xs">Banov Map</Badge>
+                    <Badge variant="outline" className="ml-auto border-violet-500/40 text-violet-700 dark:text-violet-400 bg-violet-500/10 text-xs">Banov Map</Badge>
                   </div>
                   <p className="text-sm text-gray-600 dark:text-neutral-400 leading-relaxed">
                     Uses custom <strong className="text-gray-900 dark:text-white">Yrtsk</strong> weapons split across 5 tiers.
-                    {' '}<span className="text-emerald-400 font-semibold">Tiers 1–3</span> at the Trader,
-                    {' '}<span className="text-violet-400 font-semibold">Tiers 4–5</span> Blackmarket only.
-                    {' '}Tier 1 is the weakest — Tier <span className="text-amber-400 font-semibold">5</span> is the strongest.
+                    {' '}<span className="text-emerald-700 dark:text-emerald-400 font-semibold">Tiers 1–3</span> at the Trader,
+                    {' '}<span className="text-violet-700 dark:text-violet-400 font-semibold">Tiers 4–5</span> Blackmarket only.
+                    {' '}Tier 1 is the weakest — Tier <span className="text-amber-700 dark:text-amber-400 font-semibold">5</span> is the strongest.
                   </p>
                   <div className="flex flex-wrap gap-2 mt-3">
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 border border-violet-500/20 text-violet-300">Permadeath Dungeon</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 border border-emerald-500/20 text-emerald-300">Rep Progression</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 border border-amber-500/20 text-amber-300">Parkour Blackmarket</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 border border-rose-500/20 text-rose-300">Hidden Special Trader</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-black/20 border border-violet-500/20 text-violet-700 dark:text-violet-300">Permadeath Dungeon</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-black/20 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300">Rep Progression</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-black/20 border border-amber-500/20 text-amber-700 dark:text-amber-300">Parkour Blackmarket</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-black/20 border border-rose-500/20 text-rose-700 dark:text-rose-300">Hidden Special Trader</span>
                   </div>
                 </section>
 
@@ -652,35 +678,35 @@ export function RulesClient() {
                   <ul className="space-y-2 text-sm">
                     <li className="flex items-center justify-between">
                       <span className="text-gray-700 dark:text-neutral-300">Vehicle Trader</span>
-                      <span className="font-mono font-bold text-emerald-400">10,000</span>
+                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">10,000</span>
                     </li>
                     <li className="flex items-center justify-between">
                       <span className="text-gray-700 dark:text-neutral-300">Aircraft Trader</span>
-                      <span className="font-mono font-bold text-blue-400">20,000</span>
+                      <span className="font-mono font-bold text-blue-700 dark:text-blue-400">20,000</span>
                     </li>
                     <li className="flex items-center justify-between">
                       <span className="text-gray-700 dark:text-neutral-300">Special Trader</span>
-                      <span className="font-mono font-bold text-amber-400">25,500</span>
+                      <span className="font-mono font-bold text-amber-700 dark:text-amber-400">25,500</span>
                     </li>
                     <li className="flex items-center justify-between border-t border-gray-200 dark:border-white/5 pt-2">
                       <span className="text-gray-700 dark:text-neutral-300">Black Market</span>
-                      <span className="font-mono font-bold text-violet-400">50,000</span>
+                      <span className="font-mono font-bold text-violet-700 dark:text-violet-400">50,000</span>
                     </li>
                     <li className="flex items-center justify-between border-t border-gray-200 dark:border-white/5 pt-2">
                       <span className="text-gray-500 dark:text-neutral-500 text-xs">Zombie kill</span>
-                      <span className="font-mono font-bold text-emerald-400 text-xs">+10 rep</span>
+                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">+10 rep</span>
                     </li>
                     <li className="flex items-center justify-between">
                       <span className="text-gray-500 dark:text-neutral-500 text-xs">Rainbow Bear kill</span>
-                      <span className="font-mono font-bold text-amber-400 text-xs">+100 rep</span>
+                      <span className="font-mono font-bold text-amber-700 dark:text-amber-400 text-xs">+100 rep</span>
                     </li>
                     <li className="flex items-center justify-between">
                       <span className="text-gray-500 dark:text-neutral-500 text-xs">AI Mercenaries kill</span>
-                      <span className="font-mono font-bold text-amber-400 text-xs">+100 rep</span>
+                      <span className="font-mono font-bold text-amber-700 dark:text-amber-400 text-xs">+100 rep</span>
                     </li>
                     <li className="flex items-center justify-between">
                       <span className="text-gray-500 dark:text-neutral-500 text-xs">Fleshpound kill</span>
-                      <span className="font-mono font-bold text-rose-400 text-xs">+500 rep</span>
+                      <span className="font-mono font-bold text-rose-700 dark:text-rose-400 text-xs">+500 rep</span>
                     </li>
                   </ul>
                 </section>
@@ -691,8 +717,8 @@ export function RulesClient() {
                 <div className="flex items-center gap-3 mb-4">
                   <p className="text-xs text-gray-500 dark:text-neutral-500 uppercase tracking-widest font-mono">Yrtsk Weapons by Tier</p>
                   <div className="flex gap-2 ml-auto">
-                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 bg-emerald-500/10 text-xs">Trader T1–3</Badge>
-                    <Badge variant="outline" className="border-violet-500/40 text-violet-400 bg-violet-500/10 text-xs">Blackmarket T4–5</Badge>
+                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 text-xs">Trader T1–3</Badge>
+                    <Badge variant="outline" className="border-violet-500/40 text-violet-700 dark:text-violet-400 bg-violet-500/10 text-xs">Blackmarket T4–5</Badge>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -775,14 +801,14 @@ export function RulesClient() {
               {/* Black Market Spoiler Policy */}
               <section id="black-market" className="handbook-policy-section">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-violet-500/20">
-                  <Shield className="text-violet-400 w-4 h-4 shrink-0" />
+                  <Shield className="text-violet-700 dark:text-violet-400 w-4 h-4 shrink-0" />
                   <h3 className="font-heading font-bold text-gray-900 dark:text-white">Black Market — Discovery Policy</h3>
-                  <span className="ml-auto text-[10px] text-violet-300 border border-violet-500/30 rounded-full px-2 py-0.5 font-mono uppercase tracking-wider">Sci-Fi Banov Only</span>
+                  <span className="ml-auto text-[10px] text-violet-700 dark:text-violet-300 border border-violet-500/30 rounded-full px-2 py-0.5 font-mono uppercase tracking-wider">Sci-Fi Banov Only</span>
                 </div>
                 <ul className="space-y-2.5 text-sm text-gray-600 dark:text-neutral-300">
-                  <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Do not spoil the location.</strong> Posting or broadcasting the Black Market's whereabouts in chat is not allowed — half the fun is finding it yourself. Any Discord messages revealing the location will be <strong className="text-red-400">deleted</strong>.</span></li>
-                  <li className="flex gap-2"><span className="text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Hints are fine, coords are not.</strong> Vague clues in chat are acceptable; dropping a pin or naming the exact spot is not.</span></li>
-                  <li className="flex gap-2"><span className="text-emerald-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Bringing friends is fair game.</strong> If you team up with players who haven't found it yet and you all just <em>happen</em> to be heading that way together… that's just good teamwork. 😉</span></li>
+                  <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Do not spoil the location.</strong> Posting or broadcasting the Black Market&apos;s whereabouts in chat is not allowed — half the fun is finding it yourself. Any Discord messages revealing the location will be <strong className="text-red-600 dark:text-red-400">deleted</strong>.</span></li>
+                  <li className="flex gap-2"><span className="text-amber-700 dark:text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Hints are fine, coords are not.</strong> Vague clues in chat are acceptable; dropping a pin or naming the exact spot is not.</span></li>
+                  <li className="flex gap-2"><span className="text-emerald-700 dark:text-emerald-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Bringing friends is fair game.</strong> If you team up with players who haven&apos;t found it yet and you all just <em>happen</em> to be heading that way together… that&apos;s just good teamwork. 😉</span></li>
                 </ul>
               </section>
 
@@ -790,23 +816,23 @@ export function RulesClient() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <section id="dungeon-rules" className="handbook-policy-section handbook-alert md:col-span-2">
                   <div className="flex items-center gap-2 mb-4 pb-3 border-b border-red-500/20">
-                    <AlertTriangle className="text-red-400 w-4 h-4 shrink-0" />
+                    <AlertTriangle className="text-red-600 dark:text-red-400 w-4 h-4 shrink-0" />
                     <h3 className="font-heading font-bold text-gray-900 dark:text-white">Dungeon Rules</h3>
                   </div>
                   <ul className="space-y-2.5 text-sm text-gray-600 dark:text-neutral-300">
-                    <li className="flex gap-3 rounded-md border border-red-500/30 bg-red-950/20 px-3 py-2"><span className="text-red-400 shrink-0 font-bold">!</span><span><strong className="text-red-300 uppercase tracking-wide">Death inside is final</strong> — there is <strong className="text-white">no TP back</strong> and <strong className="text-white">no admin assistance</strong>. That is part of the game, so make sure you bring something, <em>wink wink</em>, that can help save your loot.</span></li>
+                    <li className="flex gap-3 rounded-md border border-red-500/30 bg-red-50 dark:bg-red-950/20 px-3 py-2"><span className="text-red-600 dark:text-red-400 shrink-0 font-bold">!</span><span><strong className="text-red-600 dark:text-red-300 uppercase tracking-wide">Death inside is final</strong> — there is <strong className="text-gray-900 dark:text-white">no TP back</strong> and <strong className="text-gray-900 dark:text-white">no admin assistance</strong>. That is part of the game, so make sure you bring something, <em>wink wink</em>, that can help save your loot.</span></li>
                     <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">One Way In, One Way Out</strong> — entry is through the black door only. Exit is through the red door located somewhere inside the dungeon. It exists, but it is intentionally not obvious.</span></li>
                     <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Punch Card Required</strong> — you must have a punch card to enter the dungeon.</span></li>
                     <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">One Group At A Time</strong> — only one group may be inside the dungeon at any time. Wait until they are fully out before your group enters.</span></li>
-                    <li className="flex gap-2"><span className="text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Start:</strong> Announce <span className="font-mono text-xs bg-black/20 px-1 py-0.5 rounded">Starting dungeon run</span> in chat before entering.</span></li>
-                    <li className="flex gap-2"><span className="text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Finish:</strong> Announce <span className="font-mono text-xs bg-black/20 px-1 py-0.5 rounded">Dungeon completed [name]</span> in chat on completion.</span></li>
+                    <li className="flex gap-2"><span className="text-amber-700 dark:text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Start:</strong> Announce <span className="font-mono text-xs bg-gray-100 dark:bg-black/20 px-1 py-0.5 rounded">Starting dungeon run</span> in chat before entering.</span></li>
+                    <li className="flex gap-2"><span className="text-amber-700 dark:text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Finish:</strong> Announce <span className="font-mono text-xs bg-gray-100 dark:bg-black/20 px-1 py-0.5 rounded">Dungeon completed [name]</span> in chat on completion.</span></li>
                   </ul>
                 </section>
 
                 <div className="flex flex-col gap-5">
                   <section id="hidden-blackmarket" className="handbook-policy-section flex-1">
                     <div className="flex items-center gap-2 mb-2 pb-2 border-b border-gray-200 dark:border-white/5">
-                      <Shield className="text-violet-400 w-3.5 h-3.5" />
+                      <Shield className="text-violet-700 dark:text-violet-400 w-3.5 h-3.5" />
                       <h3 className="font-heading font-bold text-gray-900 dark:text-white text-sm">Hidden Blackmarket</h3>
                     </div>
                     <p className="text-xs text-gray-600 dark:text-neutral-400 leading-relaxed">
@@ -816,7 +842,7 @@ export function RulesClient() {
 
                   <section id="special-trader" className="handbook-policy-section flex-1">
                     <div className="flex items-center gap-2 mb-2 pb-2 border-b border-gray-200 dark:border-white/5">
-                      <Shield className="text-amber-400 w-3.5 h-3.5" />
+                      <Shield className="text-amber-700 dark:text-amber-400 w-3.5 h-3.5" />
                       <h3 className="font-heading font-bold text-gray-900 dark:text-white text-sm">Special Trader</h3>
                     </div>
                     <p className="text-xs text-gray-600 dark:text-neutral-400 leading-relaxed">

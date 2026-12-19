@@ -30,7 +30,6 @@ export function HeroLandscape() {
           fill
           preload
           sizes="(max-width: 760px) 100vw, (max-width: 1392px) 96vw, 1344px"
-          unoptimized
           className="v2-hero-image"
         />
       </div>

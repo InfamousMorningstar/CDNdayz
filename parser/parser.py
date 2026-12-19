@@ -22,6 +22,7 @@ import json
 import logging
 import logging.handlers
 import os
+import random
 import re
 import signal
 import sys
@@ -29,20 +30,27 @@ import time
 from collections import deque
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Deque, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
+from typing import Deque, Dict, List, Literal, Optional, Tuple
 
 # Third-party deps — listed in requirements.txt
 import requests
 import yaml
 
-VERSION = "v0.1.0"
+VERSION = "v0.3.0"
 
 # ── Regexes for the .ADM log format ────────────────────────────────────────
 # Date header at the top of every .ADM file gives us the base date,
 # since individual log lines only carry HH:MM:SS.
 RE_HEADER = re.compile(
     r"AdminLog started on (?P<y>\d{4})-(?P<mo>\d{2})-(?P<d>\d{2}) at (?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2})"
+)
+
+# Count header only. Never parse the names, IDs or coordinates below the header.
+RE_POPULATION = re.compile(
+    r"^(\d{2}):(\d{2}):(\d{2}) \| (?:##### )?PlayerList log: (\d{1,4}) players?\s*$"
 )
 
 # Kill: victim is dead, killer is a Player.
@@ -114,6 +122,7 @@ RE_DISCONNECT = re.compile(
 # How long after a hit we still consider it the "last hit" for headshot
 # attribution on a subsequent kill of the same victim.
 HEADSHOT_WINDOW_SEC = 30
+POPULATION_MAX_AGE_MS = 7 * 86400000
 
 
 # ── Data ───────────────────────────────────────────────────────────────────
@@ -123,6 +132,7 @@ class ServerCfg:
     id: str
     name: str
     log_dir: str
+    max_players: int = 0
 
 
 @dataclass
@@ -139,6 +149,12 @@ class AgentCfg:
 class WebsiteCfg:
     ingest_url: str
     ingest_key: str
+    population_key: str = ""
+    adm_clock: str = "local"
+
+    @property
+    def population_url(self) -> str:
+        return self.ingest_url.removesuffix("/api/pvp/ingest") + "/api/population/ingest"
 
 
 @dataclass
@@ -154,6 +170,9 @@ class FileState:
     offset: int = 0
     base_date: Optional[str] = None  # "YYYY-MM-DD"
     last_time: Optional[str] = None  # "HH:MM:SS" — to detect midnight rollover
+    last_census: Optional[int] = None
+    joins: int = 0
+    leaves: int = 0
 
 
 @dataclass
@@ -182,7 +201,19 @@ def load_config(path: Path) -> Config:
     website = WebsiteCfg(
         ingest_url=str(web_raw["ingest_url"]).rstrip("/"),
         ingest_key=str(web_raw["ingest_key"]),
+        population_key=str(web_raw.get("population_key") or "").strip(),
+        adm_clock=str(web_raw.get("adm_clock", "local")).lower(),
     )
+    if website.adm_clock not in ("local", "utc"):
+        raise ValueError("website.adm_clock must be local or utc")
+    if website.population_key:
+        if website.population_key == website.ingest_key:
+            raise ValueError("Population reporting requires a separate key")
+        endpoint = urlsplit(website.ingest_url)
+        if endpoint.path != "/api/pvp/ingest" or endpoint.query or endpoint.fragment:
+            raise ValueError("Population reporting requires the canonical /api/pvp/ingest URL")
+        if endpoint.scheme != "https" and endpoint.hostname not in ("localhost", "127.0.0.1"):
+            raise ValueError("Use HTTPS for population reporting")
 
     srv_raw = raw.get("servers") or []
     if not srv_raw:
@@ -191,7 +222,10 @@ def load_config(path: Path) -> Config:
     for s in srv_raw:
         if not (s.get("id") and s.get("name") and s.get("log_dir")):
             raise ValueError(f"server entry missing id/name/log_dir: {s!r}")
-        servers.append(ServerCfg(id=str(s["id"]), name=str(s["name"]), log_dir=str(s["log_dir"])))
+        capacity = int(s.get("max_players", 0))
+        if not 0 <= capacity <= 1000:
+            raise ValueError("max_players must be between 0 (unknown) and 1000")
+        servers.append(ServerCfg(id=str(s["id"]), name=str(s["name"]), log_dir=str(s["log_dir"]), max_players=capacity))
 
     agent_raw = raw.get("agent") or {}
     agent = AgentCfg(
@@ -229,6 +263,14 @@ def save_state(path: Path, state: ParserState) -> None:
 
 # ── ADM parser ─────────────────────────────────────────────────────────────
 
+def adm_timestamp(raw_ms: int, clock: str) -> int:
+    """Interpret the ADM wall time using the host's offset on the logged date."""
+    if clock == "utc":
+        return raw_ms
+    wall = datetime.fromtimestamp(raw_ms / 1000, timezone.utc).replace(tzinfo=None)
+    return int(wall.timestamp() * 1000)
+
+
 class AdmParser:
     """
     Parses one .ADM file incrementally. Tracks base date from the file
@@ -243,12 +285,13 @@ class AdmParser:
         self._recent_hits: Deque[Tuple[int, str, str, str]] = deque(maxlen=500)
 
     def _parse_time(self, h: str, mi: str, s: str) -> Optional[int]:
+        # Keep wall time as UTC for v0.2 event IDs and the hit window.
         if not self.state.base_date:
             return None
         try:
             y, mo, d = self.state.base_date.split("-")
             # Handle midnight rollover within the file.
-            if self.state.last_time and f"{h}:{mi}:{s}" < self.state.last_time:
+            if self.state.last_time and int(self.state.last_time[:2]) - int(h) > 12:
                 base = datetime(int(y), int(mo), int(d), tzinfo=timezone.utc) + timedelta(days=1)
                 self.state.base_date = base.strftime("%Y-%m-%d")
                 y, mo, d = self.state.base_date.split("-")
@@ -281,7 +324,28 @@ class AdmParser:
         # per-AI rather than blurring across a whole faction.
         return f"ai:{faction}:{group}:{ainame}"
 
-    def parse_line(self, line: str) -> Optional[dict]:
+    def population_sample(self, line: str, clock: str) -> Optional[dict]:
+        match = RE_POPULATION.fullmatch(line)
+        if not match:
+            return None
+        h, minute, sec, count = match.groups()
+        ts = self._parse_time(h, minute, sec)
+        if ts is None or int(count) > 1000:
+            return None
+        ts = adm_timestamp(ts, clock)
+        capacity = self.server.max_players
+        if 0 < capacity < int(count):
+            logging.warning("[%s] check max_players, reporting unknown capacity", self.server.id)
+            capacity = 0
+        row = {"ts": ts, "players": int(count), "capacity": capacity}
+        previous = self.state.last_census
+        if previous is not None and 240_000 <= ts - previous <= 360_000:
+            row.update(joins=self.state.joins, leaves=self.state.leaves)
+        self.state.last_census = ts
+        self.state.joins = self.state.leaves = 0
+        return row
+
+    def parse_line(self, line: str, clock: str = "local") -> Optional[dict]:
         line = line.rstrip("\r\n")
         if not line:
             return None
@@ -290,6 +354,8 @@ class AdmParser:
         if m:
             self.state.base_date = f"{m['y']}-{m['mo']}-{m['d']}"
             self.state.last_time = f"{m['h']}:{m['mi']}:{m['s']}"
+            self.state.last_census = None
+            self.state.joins = self.state.leaves = 0
             return None
 
         m = RE_HIT.match(line)
@@ -333,7 +399,7 @@ class AdmParser:
             return {
                 "id": event_id(self.server.id, ts, "kill", m["kid"], m["vid"], m["weapon"]),
                 "serverId": self.server.id,
-                "ts": ts,
+                "ts": adm_timestamp(ts, clock),
                 "kind": "kill",
                 "killerId": m["kid"],
                 "killerName": m["killer"],
@@ -365,7 +431,7 @@ class AdmParser:
                 "id": event_id(self.server.id, ts, "kill",
                                ai_hit_key, m["vid"], m["weapon"]),
                 "serverId": self.server.id,
-                "ts": ts,
+                "ts": adm_timestamp(ts, clock),
                 "kind": "kill",
                 "killerId": ai_public_id,
                 "killerName": "AI",
@@ -396,7 +462,7 @@ class AdmParser:
                 "id": event_id(self.server.id, ts, "kill",
                                m["kid"], ai_hit_key, m["weapon"]),
                 "serverId": self.server.id,
-                "ts": ts,
+                "ts": adm_timestamp(ts, clock),
                 "kind": "kill",
                 "killerId": m["kid"],
                 "killerName": m["killer"],
@@ -417,7 +483,7 @@ class AdmParser:
             return {
                 "id": event_id(self.server.id, ts, "connect", m["id"]),
                 "serverId": self.server.id,
-                "ts": ts,
+                "ts": adm_timestamp(ts, clock),
                 "kind": "connect",
                 "playerId": m["id"],
                 "playerName": m["name"],
@@ -431,7 +497,7 @@ class AdmParser:
             return {
                 "id": event_id(self.server.id, ts, "disconnect", m["id"]),
                 "serverId": self.server.id,
-                "ts": ts,
+                "ts": adm_timestamp(ts, clock),
                 "kind": "disconnect",
                 "playerId": m["id"],
                 "playerName": m["name"],
@@ -442,10 +508,54 @@ class AdmParser:
 
 # ── File watcher ───────────────────────────────────────────────────────────
 
-def discover_adm_files(log_dir: Path) -> List[Path]:
-    if not log_dir.is_dir():
-        return []
-    return sorted(log_dir.glob("*.ADM"), key=lambda p: p.stat().st_mtime)
+def discover_adm_files(server: ServerCfg) -> Optional[List[Path]]:
+    log_dir = Path(server.log_dir)
+    try:
+        # Path.glob silently skips directories it cannot read.
+        entries = list(log_dir.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        logging.warning("[%s] log_dir does not exist: %s", server.id, log_dir)
+        return None
+    except PermissionError:
+        logging.error("[%s] Permission denied reading log directory: %s", server.id, log_dir)
+        return None
+    files = []
+    for path in entries:
+        if path.suffix.upper() != ".ADM":
+            continue
+        try:
+            files.append((path.stat().st_mtime, path))
+        except FileNotFoundError:
+            continue  # Rotated during discovery.
+        except PermissionError:
+            logging.error("[%s] Permission denied reading log file: %s", server.id, path)
+    return [path for _, path in sorted(files, key=lambda item: item[0])]
+
+
+def check_population_clock(server: ServerCfg, clock: str, files: List[Path]) -> None:
+    """Read only headers, without changing the agent's offsets or traffic counters."""
+    for path in reversed(files):
+        parser = AdmParser(server, FileState(path=str(path)))
+        try:
+            with path.open(encoding="utf-8", errors="replace") as log:
+                for line in log:
+                    if "AdminLog started on " in line:
+                        parser.parse_line(line)
+                    elif "PlayerList log:" in line:
+                        parser.population_sample(line, clock)
+        except PermissionError:
+            logging.error("[%s] Permission denied reading log file: %s", server.id, path)
+            continue
+        except OSError as e:
+            logging.warning("[%s] Cannot check ADM clock: %s", server.id, e)
+            continue
+        if parser.state.last_census is not None:
+            skew = parser.state.last_census / 1000 - time.time()
+            if abs(skew) > 300:
+                logging.error("[%s] CLOCK WARNING: newest PlayerList is %+.0fs from host time. "
+                              "Check website.adm_clock (%s), system time and whether logs are current.",
+                              server.id, skew, clock)
+            return
 
 
 def read_new_lines(path: Path, offset: int) -> Tuple[List[str], int]:
@@ -462,23 +572,14 @@ def read_new_lines(path: Path, offset: int) -> Tuple[List[str], int]:
         offset = 0
     if size == offset:
         return [], offset
-    # Read in binary, then decode with latin-1 to tolerate any byte sequence.
+    # Track offsets in bytes even if a mod writes invalid UTF-8.
     # DayZ writes UTF-8 but some mods can inject odd bytes.
     with path.open("rb") as f:
         f.seek(offset)
         chunk = f.read(size - offset)
-    text = chunk.decode("utf-8", errors="replace")
-    # If the last chunk doesn't end with newline, keep the partial line for
-    # next pass by rolling back the offset to just before it.
-    if text and not text.endswith("\n"):
-        last_nl = text.rfind("\n")
-        if last_nl == -1:
-            # No newline at all — wait for more data.
-            return [], offset
-        complete = text[: last_nl + 1]
-        new_offset = offset + len(complete.encode("utf-8"))
-        return complete.splitlines(), new_offset
-    return text.splitlines(), size
+    complete = chunk.rfind(b"\n") + 1
+    lines = chunk[:complete].decode("utf-8", errors="replace").splitlines()
+    return lines, offset + complete
 
 
 # ── Disk queue for offline buffering ───────────────────────────────────────
@@ -524,50 +625,74 @@ class DiskQueue:
 # ── Shipper ────────────────────────────────────────────────────────────────
 
 class Shipper:
-    def __init__(self, cfg: Config, queue: DiskQueue):
+    def __init__(self, cfg: Config, queue: DiskQueue, population: bool = False):
         self.cfg = cfg
         self.queue = queue
+        self.population = population
+        self.url = cfg.website.population_url if population else cfg.website.ingest_url
         self.session = requests.Session()
         self.session.headers.update({
-            "X-Ingest-Key": cfg.website.ingest_key,
+            "X-Ingest-Key": cfg.website.population_key if population else cfg.website.ingest_key,
             "Content-Type": "application/json",
             "User-Agent": f"cdn-pvp-parser/{VERSION}",
         })
         self._consecutive_failures = 0
+        self._retry_at = 0.0
+        self._retry_after = 0.0
+        self._prune_at = 0.0
+        self._forbidden: Dict[str, Tuple[int, float]] = {}  # server -> failures, retry time
 
-    def _post(self, server_id: str, events: List[dict]) -> bool:
+    @staticmethod
+    def _retry_seconds(value: str) -> float:
+        try:
+            if value.isdigit():
+                return float(value)
+            return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError, OSError):
+            return 0.0
+
+    def _retry_delay(self, failures: int) -> float:
+        ceiling = min(900, 10 * 2 ** min(failures - 1, 7))
+        return max(self._retry_after, random.uniform(ceiling * 0.75, ceiling))
+
+    def _post(self, server_id: str, events: List[dict]) -> Literal["done", "retry", "forbidden"]:
+        self._retry_after = 0.0
         body = json.dumps({"serverId": server_id, "events": events}, separators=(",", ":"))
         try:
             r = self.session.post(
-                self.cfg.website.ingest_url,
+                self.url,
                 data=body,
+                allow_redirects=False,
                 timeout=self.cfg.agent.request_timeout_sec,
             )
         except requests.RequestException as e:
             logging.warning("ingest network error: %s", e)
-            return False
-        if r.status_code == 401:
-            logging.error("ingest 401 — check website.ingest_key matches PVP_INGEST_KEY on the website")
-            return False
-        if r.status_code >= 500:
-            logging.warning("ingest 5xx (%s): %s", r.status_code, r.text[:200])
-            return False
+            return "retry"
+        if r.status_code in (401, 403, 404, 408, 429) or 300 <= r.status_code < 400 or r.status_code >= 500:
+            self._retry_after = self._retry_seconds(r.headers.get("Retry-After", ""))
+            if r.status_code == 403:
+                return "forbidden"
+            logging.error("%s returned %s, queued for retry", self.url, r.status_code)
+            return "retry"
         if r.status_code >= 400:
             # Client error — log and DROP, since retrying won't help.
             logging.error("ingest %s (dropping): %s", r.status_code, r.text[:200])
-            return True
+            return "done"
         try:
             payload = r.json()
+            if not isinstance(payload, dict) or (self.population and "accepted" not in payload):
+                logging.error("No acknowledgement from ingest endpoint")
+                return "retry"
             logging.info(
                 "[%s] accepted=%s dup=%s rej=%s",
                 server_id,
                 payload.get("accepted"),
-                payload.get("duplicates"),
-                payload.get("rejected"),
+                payload.get("duplicates", 0),
+                payload.get("rejected", 0),
             )
         except ValueError:
-            pass
-        return True
+            return "retry" if self.population else "done"
+        return "done"
 
     def ship(self, server_id: str, events: List[dict]) -> None:
         # Always go through the queue so a transient failure between
@@ -576,18 +701,25 @@ class Shipper:
         self.flush()
 
     def flush(self) -> None:
-        """Try to drain the disk queue. Stops at first failure."""
+        """Keep the original queue intact until the whole pass can be replaced atomically."""
         if not self.queue.path.exists():
             return
+        started = time.monotonic()
+        sent_ok = started >= self._retry_at
+        now = time.time()
+        if not sent_ok and (not self.population or now < self._prune_at):
+            return
+        cutoff = int(now * 1000) - POPULATION_MAX_AGE_MS
+        self._prune_at = now + 60
         with self.queue.path.open("r", encoding="utf-8") as f:
             lines = f.readlines()
         remaining: List[str] = []
-        sent_ok = True
+        expired = 0
         for line in lines:
             stripped = line.strip()
             if not stripped:
                 continue
-            if not sent_ok:
+            if not sent_ok and not self.population:
                 remaining.append(stripped)
                 continue
             try:
@@ -595,16 +727,45 @@ class Shipper:
             except json.JSONDecodeError:
                 logging.warning("dropping malformed queue line")
                 continue
-            ok = self._post(batch["serverId"], batch["events"])
-            if not ok:
+            if self.population:
+                events = batch["events"]
+                fresh = [event for event in events if event["ts"] >= cutoff]
+                expired += len(events) - len(fresh)
+                if not fresh:
+                    continue
+                if len(fresh) != len(events):
+                    batch["events"] = fresh
+                    stripped = json.dumps(batch, separators=(",", ":"))
+            server_id = batch["serverId"]
+            failures, retry_at = self._forbidden.get(server_id, (0, 0.0))
+            # Even if a slow post crosses the deadline, never pass a skipped batch.
+            if not sent_ok or started < retry_at:
+                remaining.append(stripped)
+                continue
+            result = self._post(server_id, batch["events"])
+            if result == "forbidden":
+                remaining.append(stripped)
+                if not failures:
+                    logging.error("[%s] %s ingest 403: server not allowed for this key. "
+                                  "Check the machine key. Batches queued for retry.",
+                                  server_id, "Population" if self.population else "PvP")
+                delay = self._retry_delay(failures + 1)
+                self._forbidden[server_id] = (failures + 1, time.monotonic() + delay)
+            elif result == "retry":
                 remaining.append(stripped)
                 sent_ok = False
                 self._consecutive_failures += 1
+                delay = self._retry_delay(self._consecutive_failures)
+                self._retry_at = time.monotonic() + delay
+                logging.warning("Ingest attempt %d failed, retrying in %.1fs", self._consecutive_failures, delay)
             else:
+                self._forbidden.pop(server_id, None)
                 self._consecutive_failures = 0
-        self.queue.rewrite(remaining)
-        if self._consecutive_failures and self._consecutive_failures % 10 == 0:
-            logging.error("ingest has failed %d times in a row", self._consecutive_failures)
+                self._retry_at = 0.0
+        if expired:
+            logging.warning("Expired %d queued population readings older than seven days", expired)
+        if expired or len(remaining) != len(lines):
+            self.queue.rewrite(remaining)
 
 
 # ── Main loop ──────────────────────────────────────────────────────────────
@@ -617,6 +778,10 @@ class Agent:
         self.state = load_state(self.state_path)
         self.queue = DiskQueue(Path(cfg.agent.queue_file))
         self.shipper = Shipper(cfg, self.queue)
+        self.population = None
+        if cfg.website.population_key:
+            queue_path = self.queue.path.with_suffix(".population.jsonl")
+            self.population = Shipper(cfg, DiskQueue(queue_path), population=True)
         self.parsers: Dict[str, AdmParser] = {}  # keyed by file path
         self._stop = False
 
@@ -635,26 +800,37 @@ class Agent:
         return self.parsers[key]
 
     def _scan_server(self, server: ServerCfg) -> None:
-        log_dir = Path(server.log_dir)
-        if not log_dir.is_dir():
-            logging.warning("[%s] log_dir does not exist: %s", server.id, log_dir)
-            return
-        adm_files = discover_adm_files(log_dir)
+        adm_files = discover_adm_files(server)
         if not adm_files:
             return
 
         events: List[dict] = []
+        samples: List[dict] = []
+        cutoff = int(time.time() * 1000) - POPULATION_MAX_AGE_MS
         for path in adm_files:
             fs = self.state.files.get(str(path))
             offset = fs.offset if fs else 0
-            lines, new_offset = read_new_lines(path, offset)
+            try:
+                lines, new_offset = read_new_lines(path, offset)
+            except PermissionError:
+                logging.error("[%s] Permission denied reading log file: %s", server.id, path)
+                continue
             if not lines and offset == new_offset:
                 continue
             parser = self._get_parser(server, path)
             for line in lines:
-                ev = parser.parse_line(line)
+                if self.population:
+                    sample = parser.population_sample(line, self.cfg.website.adm_clock)
+                    if sample:
+                        if sample["ts"] >= cutoff:
+                            samples.append(sample)
+                        continue
+                ev = parser.parse_line(line, self.cfg.website.adm_clock)
                 if ev:
                     events.append(ev)
+                    if self.population and parser.state.last_census is not None:
+                        parser.state.joins += int(ev["kind"] == "connect")
+                        parser.state.leaves += int(ev["kind"] == "disconnect")
             parser.state.offset = new_offset
             self.state.files[str(path)] = parser.state
 
@@ -666,11 +842,18 @@ class Agent:
 
         if events:
             self.shipper.ship(server.id, events)
+        if self.population:
+            for start in range(0, len(samples), 96):
+                self.population.queue.enqueue(server.id, samples[start:start+96])
 
     def run(self) -> None:
         signal.signal(signal.SIGINT, self.stop)
         signal.signal(signal.SIGTERM, self.stop)
         logging.info("agent %s starting (%d servers)", VERSION, len(self.cfg.servers))
+        for server in self.cfg.servers:
+            files = discover_adm_files(server)
+            if files:
+                check_population_clock(server, self.cfg.website.adm_clock, files)
         # Drain any leftover queue from a previous crash before tailing.
         self.shipper.flush()
         while not self._stop:
@@ -681,6 +864,8 @@ class Agent:
                     self._scan_server(server)
                 save_state(self.state_path, self.state)
                 self.shipper.flush()
+                if self.population:
+                    self.population.flush()
             except Exception:
                 logging.exception("scan cycle failed")
             for _ in range(self.cfg.agent.poll_interval_sec * 10):
@@ -731,34 +916,42 @@ def cmd_test_config(cfg_path: Path) -> int:
         print(f"CONFIG ERROR: {e}", file=sys.stderr)
         return 2
     print(f"OK — {len(cfg.servers)} server(s) configured:")
+    print("Population reporting:", cfg.website.adm_clock if cfg.website.population_key else "off")
     for s in cfg.servers:
-        log_dir = Path(s.log_dir)
-        adm = discover_adm_files(log_dir) if log_dir.is_dir() else []
-        marker = "OK" if log_dir.is_dir() else "MISSING"
-        print(f"  [{marker}] {s.id} ({s.name}) -> {s.log_dir}  ({len(adm)} .ADM files)")
+        adm = discover_adm_files(s)
+        marker = "OK" if adm is not None else "MISSING OR UNREADABLE"
+        print(f"  [{marker}] {s.id} ({s.name}) -> {s.log_dir}  ({len(adm or [])} .ADM files)")
+        if adm:
+            check_population_clock(s, cfg.website.adm_clock, adm)
     print(f"Ingest URL: {cfg.website.ingest_url}")
     return 0
 
 
 def cmd_ping(cfg_path: Path) -> int:
     cfg = load_config(cfg_path)
-    s = requests.Session()
-    s.headers["X-Ingest-Key"] = cfg.website.ingest_key
-    try:
-        r = s.post(cfg.website.ingest_url, json={"serverId": "__ping__", "events": []},
-                   timeout=cfg.agent.request_timeout_sec)
-    except requests.RequestException as e:
-        print(f"NETWORK ERROR: {e}", file=sys.stderr)
-        return 3
-    print(f"HTTP {r.status_code}: {r.text[:300]}")
-    if r.status_code == 401:
-        print("→ ingest_key does not match PVP_INGEST_KEY on the website.")
-        return 4
-    # 400 is expected here (unknown serverId) — that means auth worked.
-    if r.status_code in (200, 400):
-        print("→ auth OK, endpoint reachable.")
-        return 0
-    return 5
+    feeds = [("PvP", cfg.website.ingest_url, cfg.website.ingest_key)]
+    if cfg.website.population_key:
+        feeds.append(("Population", cfg.website.population_url, cfg.website.population_key))
+    messages = {200: "OK", 401: "wrong key", 403: "key belongs to the other machine", 400: "wrong id"}
+    failures = set()
+    for feed, url, key in feeds:
+        with requests.Session() as session:
+            session.headers["X-Ingest-Key"] = key
+            for server in cfg.servers:
+                try:
+                    response = session.post(url, json={"serverId": server.id, "events": []},
+                                            timeout=cfg.agent.request_timeout_sec, allow_redirects=False)
+                except requests.RequestException:
+                    print(f"{feed} [{server.id}] NETWORK ERROR")
+                    failures.add(3)
+                    continue
+                status = response.status_code
+                default = "redirected, use the final address in ingest_url" if 300 <= status < 400 else "unexpected response"
+                print(f"{feed} [{server.id}] HTTP {status} = {messages.get(status, default)}")
+                if status != 200:
+                    failures.add(4 if status == 401 else 5)
+    # Report all probes, prioritising a wrong key, then connectivity.
+    return next((code for code in (4, 3, 5) if code in failures), 0)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -770,7 +963,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub = p.add_subparsers(dest="cmd")
     sub.add_parser("run", help="run the agent (default)")
     sub.add_parser("test-config", help="validate config and list .ADM files found")
-    sub.add_parser("ping", help="post an empty batch to confirm auth works")
+    sub.add_parser("ping", help="probe every server and enabled feed with an empty batch")
+    sub.add_parser("log-dirs", help="print absolute log directories for the installer")
 
     args = p.parse_args(argv)
     if args.version:
@@ -784,12 +978,16 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if args.cmd == "test-config":
         return cmd_test_config(args.config)
-    if args.cmd == "ping":
+    if args.cmd == "log-dirs":
         try:
-            cfg_for_log = load_config(args.config)
-            setup_logging(cfg_for_log.agent.log_file, args.verbose)
-        except Exception:
-            pass
+            cfg = load_config(args.config)
+        except Exception as e:
+            print(f"CONFIG ERROR: {e}", file=sys.stderr)
+            return 2
+        for server in cfg.servers:
+            print(os.path.abspath(server.log_dir))
+        return 0
+    if args.cmd == "ping":
         return cmd_ping(args.config)
 
     # default: run

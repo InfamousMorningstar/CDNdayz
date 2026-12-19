@@ -3,7 +3,7 @@ import { DISCORD_INVITE_URL } from '@/lib/links';
 import { DiscordLink } from '@/components/ui/DiscordLink';
 
 export const metadata = {
-  title: 'Privacy Policy | CDN DayZ',
+  title: 'Privacy Policy', alternates: { canonical: '/legal/privacy' },
   description: 'Privacy policy for the CDN DayZ community website.',
 };
 
@@ -79,7 +79,7 @@ export default function PrivacyPage() {
               <div className="h-px bg-white/5 my-8" />
 
               <section id="children">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">4. Children's Privacy</h2>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">4. Children&apos;s Privacy</h2>
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
                   This service is not directed to children under the age of 13. We do not knowingly collect personal information from children. If you believe we have inadvertently collected such information, please contact us immediately for removal.
                 </p>

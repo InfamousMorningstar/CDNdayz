@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, ExternalLink, MapPin } from 'lucide-react';
 import { DiscordLink } from '@/components/ui/DiscordLink';
@@ -28,6 +31,26 @@ const GENERAL_NOTES = [
   ['Operator notes', ['Watch for updated insertion details and maintain comms discipline until release.']],
 ] as const;
 
+// Ticks on its own so only the four digits re-render every second, not the
+// whole events page.
+function Countdown({ startMs }: { startMs: number }) {
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNowMs(Date.now());
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  if (nowMs === null) return null;
+  return (
+    <div className="event-countdown" aria-label="Countdown to deployment">
+      {formatCountdown(startMs - nowMs).map(([label, value]) => (
+        <div key={label}><strong>{String(value).padStart(2, '0')}</strong><span>{label}</span></div>
+      ))}
+    </div>
+  );
+}
+
 function formatCountdown(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return [
@@ -38,17 +61,15 @@ function formatCountdown(ms: number) {
   ] as const;
 }
 
-export function OperationsCard({ activeEvent: event, status, nowMs }: {
+export function OperationsCard({ activeEvent: event, status }: {
   activeEvent: Event;
   status: Event['status'];
-  nowMs: number | null;
 }) {
   const startMs = event.startsAtUtc ? Date.parse(event.startsAtUtc) : NaN;
   const timeKnown = Number.isFinite(startMs);
   const isLive = status === 'active';
   const isDesertCrown = event.id === 'takistan-desert-crown';
   const notes = isDesertCrown ? DESERT_CROWN_NOTES : GENERAL_NOTES;
-  const countdown = timeKnown && nowMs !== null ? formatCountdown(startMs - nowMs) : null;
   const date = timeKnown ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(startMs) : null;
   const hasDuration = event.duration && !['TBA', 'TBD'].includes(event.duration);
   const summary = isDesertCrown
@@ -73,13 +94,7 @@ export function OperationsCard({ activeEvent: event, status, nowMs }: {
       <aside className="event-operation-dates" aria-label="Deployment window">
         <p className="event-date-label">Deployment window</p>
         <p className="event-date-heading">{isLive ? 'In progress' : date ?? 'To be announced'}</p>
-        {countdown && !isLive && (
-          <div className="event-countdown" aria-label="Countdown to deployment">
-            {countdown.map(([label, value]) => (
-              <div key={label}><strong>{String(value).padStart(2, '0')}</strong><span>{label}</span></div>
-            ))}
-          </div>
-        )}
+        {timeKnown && !isLive && <Countdown startMs={startMs} />}
         {timeKnown ? (
           <details className="event-time-zones">
             <summary>View start times <ChevronDown size={15} aria-hidden="true" /></summary>

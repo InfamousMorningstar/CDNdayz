@@ -48,6 +48,12 @@ export const servers: ServerConfig[] = roster.map((server) => ({
   type: 'dayz',
 }));
 
+export function ingestMachineFor(serverId: string) {
+  const host = servers.find(server => server.id === serverId)?.host;
+  if (host === dayzBox) return 'dayz-box';
+  if (host === dayzServerMain) return 'fivem-box';
+}
+
 export function playStyle(server: ServerConfig) {
   if (server.id === 'nasdara-pvp') return 'PvP';
   if (server.id === 'walking-dead') return 'Hardcore';

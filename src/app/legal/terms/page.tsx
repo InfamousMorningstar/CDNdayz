@@ -1,10 +1,10 @@
 import { FileCheck } from 'lucide-react';
-import { Shield, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { DISCORD_INVITE_URL } from '@/lib/links';
 import { DiscordLink } from '@/components/ui/DiscordLink';
 
 export const metadata = {
-  title: 'Terms of Service | CDN DayZ',
+  title: 'Terms of Service', alternates: { canonical: '/legal/terms' },
   description: 'Terms of service and legal information for the CDN DayZ community website.',
 };
 
@@ -52,7 +52,7 @@ export default function TermsPage() {
               <section id="liability">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">2. Liability Disclaimer</h2>
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
-                  This website is provided "as is" without any warranties. The CDN web team is not responsible for:
+                  This website is provided &quot;as is&quot; without any warranties. The CDN web team is not responsible for:
                 </p>
                 <ul className="list-disc pl-6 space-y-2 text-gray-500 dark:text-neutral-400 mt-4">
                   <li>Temporary downtimes or interruptions in server status reporting.</li>

@@ -5,7 +5,7 @@ import { DepthScene } from '@/components/motion/DepthScene';
 import './handbook.css';
 
 export const metadata: Metadata = {
-  title: 'Rules & FAQ | CDN',
+  title: 'Rules & FAQ', alternates: { canonical: '/rules' },
   description: 'Community guidelines, Discord rules, building regulations, and frequently asked questions for CDN DayZ.',
 };
 

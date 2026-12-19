@@ -7,7 +7,7 @@ import { DISCORD_INVITE_URL, DISCORD_STORE_CHANNEL_URL, DISCORD_SUPPORT_CHANNEL_
 import './store.css';
 
 export const metadata: Metadata = {
-  title: 'Donation Store | CDN',
+  title: 'Donation Store', alternates: { canonical: '/store' },
   description: 'Support the server and get exclusive perks. All donations go directly to server upkeep and development.',
 };
 

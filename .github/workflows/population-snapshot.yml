@@ -11,26 +11,27 @@ concurrency:
 
 jobs:
   collect:
+    if: github.event_name == 'workflow_dispatch' || vars.POPULATION_COLLECTOR != 'logs'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 5
 
+    env:
+      SNAPSHOT_URL: ${{ secrets.SNAPSHOT_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
       - name: Validate required secrets
         run: |
-          if [ -z "${{ secrets.SNAPSHOT_URL }}" ]; then
+          if [ -z "${SNAPSHOT_URL}" ]; then
             echo "SNAPSHOT_URL secret is missing"
             exit 1
           fi
-          if [ -z "${{ secrets.CRON_SECRET }}" ]; then
+          if [ -z "${CRON_SECRET}" ]; then
             echo "CRON_SECRET secret is missing"
             exit 1
           fi
 
       - name: Trigger snapshot endpoint
-        env:
-          SNAPSHOT_URL: ${{ secrets.SNAPSHOT_URL }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           set -euo pipefail
 
@@ -44,32 +45,33 @@ jobs:
                   -e "s/^'//" \
                   -e "s/'$//")"
 
-          if ! printf '%s' "${SNAPSHOT_URL_CLEAN}" | grep -Eq '^https?://'; then
-            echo "SNAPSHOT_URL is invalid after normalization: '${SNAPSHOT_URL_CLEAN}'"
+          if ! printf '%s' "${SNAPSHOT_URL_CLEAN}" | grep -Eq '^https://'; then
+            echo "SNAPSHOT_URL is invalid after normalization"
             echo "Expected format: https://your-domain.com/api/population/snapshot"
             exit 1
           fi
 
-          status_code=$(curl -sS \
-            --location \
-            --location-trusted \
-            --max-redirs 5 \
-            --retry 3 \
-            --retry-delay 5 \
-            --retry-all-errors \
-            --connect-timeout 10 \
-            --max-time 45 \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            -H "Accept: application/json" \
-            -o response.json \
-            -w "%{http_code}" \
-            "${SNAPSHOT_URL_CLEAN}")
-
-          echo "HTTP status: ${status_code}"
-          echo "Response:"
-          cat response.json
-
-          if [ "${status_code}" -lt 200 ] || [ "${status_code}" -ge 300 ]; then
-            echo "Snapshot collector failed with HTTP ${status_code}"
+          # Never follow redirects. A timeout after sending could mean a write succeeded.
+          for attempt in 1 2 3 4; do
+            rc=0
+            status_code=$(curl -q -s --globoff --proto '=https' \
+              --connect-timeout 10 --max-time 45 \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              -H "Accept: application/json" \
+              -D headers.txt -o response.json -w "%{http_code}" \
+              "${SNAPSHOT_URL_CLEAN}") || rc=$?
+            echo "Attempt ${attempt} HTTP ${status_code} curl ${rc}"
+            if [[ $rc == 0 && $status_code == 2?? ]]; then
+              jq -e '.results | map({id, saved, skipped})' response.json
+              if jq -e 'any(.results[]; (.saved or .skipped) | not)' response.json >/dev/null; then
+                echo "::warning::Some server snapshots failed to persist"
+              fi
+              exit 0
+            fi
+            # DNS/connect failures or an explicit pre-write failure from our route.
+            if [[ $rc =~ ^(5|6|7)$ ]] || { [[ $rc == 0 && $status_code == 5?? ]] &&
+              grep -Eiq '^x-snapshot-retryable:[[:space:]]*1[[:space:]]*$' headers.txt; }; then
+              if [[ $attempt -lt 4 ]]; then sleep 5; continue; fi
+            fi
             exit 1
-          fi
+          done

@@ -44,6 +44,7 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
     if (preview || initialMapApplied.current) return;
     initialMapApplied.current = true;
     const requested = new URLSearchParams(window.location.search).get('map');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after hydration
     if (requested && mapNames.includes(requested)) setMap(requested);
   }, [preview]);
 
@@ -51,6 +52,7 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
     try {
       const value: unknown = JSON.parse(localStorage.getItem(favoriteKey) ?? '[]');
       if (Array.isArray(value)) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after hydration
         setFavoriteIds(value.filter((id): id is string => typeof id === 'string'));
       }
     } catch {

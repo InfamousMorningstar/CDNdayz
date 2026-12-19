@@ -10,7 +10,11 @@
  *   and the rest of the app requires zero changes.
  */
 
-import { PopulationSnapshot } from '@/types/intelligence';
+import { servers } from '@/lib/servers';
+import { hasPopulationIngestKey } from '@/lib/ingest-auth';
+import { readCounts, combineHistory, STEP } from './population-engine';
+import type { PopulationSnapshot } from '@/types/intelligence';
+import type { VercelKV } from '@vercel/kv';
 
 // Maximum raw snapshots kept per server to prevent unbounded growth.
 // At a 5-minute collection interval this gives ~7 days of full-resolution
@@ -37,10 +41,7 @@ const memoryCurrentHourStore = new Map<string, HourlyAggregate>();
 
 // ── KV client (lazily initialised) ────────────────────────────────────────
 // We use `false` as a sentinel to avoid retrying bad configs on every call.
-interface KVClient {
-  get<T = unknown>(key: string): Promise<T | null>;
-  set(key: string, value: unknown): Promise<unknown>;
-}
+type KVClient = Pick<VercelKV, 'get' | 'mget' | 'eval'>;
 
 interface HourlyAggregate {
   hourStart: number;
@@ -165,9 +166,11 @@ function hourlyToSnapshots(hourly: HourlyAggregate[]): PopulationSnapshot[] {
     serverId: agg.serverId,
     serverName: agg.serverName,
     timestamp: agg.hourStart,
-    playerCount: Math.round(agg.sumPlayers / Math.max(agg.sampleCount, 1)),
+    hourly: true,
+    samples: agg.onlineCount,
+    playerCount: Math.round(agg.sumPlayers / Math.max(agg.onlineCount, 1)),
     maxPlayers: agg.maxPlayers,
-    status: statusFromAggregate(agg),
+    status: agg.onlineCount > 0 ? 'online' : statusFromAggregate(agg),
   }));
 }
 
@@ -188,15 +191,25 @@ export async function getPopulationStoreInfo(): Promise<PopulationStoreInfo> {
 
 // ── Public API ─────────────────────────────────────────────────────────────
 
-/**
- * Persist a new snapshot for a server.
- * Older entries are trimmed automatically to stay within MAX_SNAPSHOTS_PER_SERVER.
- */
-export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<void> {
+// Commit the slot and its raw/hourly writes together. An overlapping collector
+// either skips this slot or re-reads if another slot won the race.
+const SAVE_SNAPSHOT = `
+local last = tonumber(redis.call('GET', KEYS[1]) or '-1')
+if last >= tonumber(ARGV[1]) then return 0 end
+if last ~= tonumber(ARGV[2]) then return -1 end
+redis.call('MSET', KEYS[1], ARGV[1], KEYS[2], ARGV[3], KEYS[3], ARGV[4])
+if ARGV[5] then redis.call('SET', KEYS[4], ARGV[5]) end
+return 1
+`;
+
+/** Return false if this five-minute slot was already collected. */
+export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolean> {
   const kv = await getKV();
   const rawKey = storeKey(snapshot.serverId);
   const hourlyKey = hourlyStoreKey(snapshot.serverId);
   const currentKey = currentHourKey(snapshot.serverId);
+  const slot = Math.floor(snapshot.timestamp / STEP);
+  const inSlot = (row: PopulationSnapshot) => Math.floor(row.timestamp / STEP) === slot;
   const kvConfigured = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
 
   if (kv) {
@@ -204,23 +217,24 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<void> 
       // Read the raw window and the in-progress bucket only. The sealed
       // hourly array is deliberately NOT read here — it is needed just once
       // an hour, on rollover.
-      const [raw, current] = await Promise.all([
-        kv.get<PopulationSnapshot[]>(rawKey),
-        kv.get<HourlyAggregate>(currentKey),
-      ]);
+      const slotKey = rawKey + ':last-slot';
+      const [raw, current, last] = await kv.mget<[PopulationSnapshot[] | null, HourlyAggregate | null, number | null]>(
+        rawKey, currentKey, slotKey,
+      );
 
       const existingRaw: PopulationSnapshot[] = raw ?? [];
+      if ((last ?? -1) >= slot || existingRaw.some(inSlot)) return false;
       existingRaw.push(snapshot);
       const trimmedRaw = existingRaw.slice(-MAX_SNAPSHOTS_PER_SERVER);
 
       const hourStart = getHourStart(snapshot.timestamp);
-      const writes: Promise<unknown>[] = [kv.set(rawKey, trimmedRaw)];
+      const args: (number | string)[] = [slot, last ?? -1, JSON.stringify(trimmedRaw)];
 
       if (current && current.hourStart === hourStart) {
         // Common path (11 of every 12 runs): fold into the open bucket and
         // write that one small object.
         foldIntoBucket(current, snapshot);
-        writes.push(kv.set(currentKey, current));
+        args.push(JSON.stringify(current));
       } else {
         // Rollover: seal the finished bucket into the historical array, then
         // open a new one. This is the only path that touches the big array.
@@ -228,11 +242,11 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<void> 
         if (current && !sealed.some((b) => b.hourStart === current.hourStart)) {
           sealed.push(current);
         }
-        writes.push(kv.set(hourlyKey, sealed.slice(-MAX_HOURLY_AGG_PER_SERVER)));
-        writes.push(kv.set(currentKey, newBucket(snapshot)));
+        args.push(JSON.stringify(newBucket(snapshot)), JSON.stringify(sealed.slice(-MAX_HOURLY_AGG_PER_SERVER)));
       }
 
-      await Promise.all(writes);
+      const saved = await kv.eval<typeof args, number>(SAVE_SNAPSHOT, [slotKey, rawKey, currentKey, hourlyKey], args);
+      return saved === -1 ? saveSnapshot(snapshot) : saved === 1;
     } catch (err) {
       console.error(`[population-store] KV write failed for ${snapshot.serverId}:`, err);
       throw new Error(
@@ -241,7 +255,6 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<void> 
         }`,
       );
     }
-    return;
   }
 
   // In production, if KV is configured but unavailable, fail fast so schedulers
@@ -256,6 +269,7 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<void> 
 
   // In-memory fallback — mirrors the sealed/current split above.
   const existingRaw = memoryStore.get(snapshot.serverId) ?? [];
+  if (existingRaw.some(inSlot)) return false;
   existingRaw.push(snapshot);
   memoryStore.set(snapshot.serverId, existingRaw.slice(-MAX_SNAPSHOTS_PER_SERVER));
 
@@ -272,13 +286,14 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<void> 
     memoryHourlyStore.set(snapshot.serverId, sealed.slice(-MAX_HOURLY_AGG_PER_SERVER));
     memoryCurrentHourStore.set(snapshot.serverId, newBucket(snapshot));
   }
+  return true;
 }
 
 /**
  * Retrieve all snapshots for a server recorded on or after `sinceTimestamp` (ms).
  * Results are sorted oldest-first.
  */
-export async function getSnapshots(
+async function getLegacySnapshots(
   serverId: string,
   sinceTimestamp: number,
 ): Promise<PopulationSnapshot[]> {
@@ -296,11 +311,12 @@ export async function getSnapshots(
       ]);
 
       const rawSnapshots = [...(raw ?? [])].sort((a, b) => a.timestamp - b.timestamp);
-      const oldestRawTs = rawSnapshots[0]?.timestamp ?? Number.POSITIVE_INFINITY;
+      // An hourly summary includes the raw rows from its hour. Never count both.
+      const oldestRawHour = getHourStart(rawSnapshots[0]?.timestamp ?? Number.POSITIVE_INFINITY);
       const rawFiltered = rawSnapshots.filter((s) => s.timestamp >= sinceTimestamp);
 
       const hourlySnapshots = hourlyToSnapshots(mergeHourly(sealed ?? [], current ?? null))
-        .filter((s) => s.timestamp >= sinceTimestamp && s.timestamp < oldestRawTs)
+        .filter((s) => s.timestamp >= sinceTimestamp && s.timestamp < oldestRawHour)
         .sort((a, b) => a.timestamp - b.timestamp);
 
       return [...hourlySnapshots, ...rawFiltered];
@@ -312,7 +328,7 @@ export async function getSnapshots(
 
   // In-memory fallback
   const rawSnapshots = [...(memoryStore.get(serverId) ?? [])].sort((a, b) => a.timestamp - b.timestamp);
-  const oldestRawTs = rawSnapshots[0]?.timestamp ?? Number.POSITIVE_INFINITY;
+  const oldestRawHour = getHourStart(rawSnapshots[0]?.timestamp ?? Number.POSITIVE_INFINITY);
   const rawFiltered = rawSnapshots.filter((s) => s.timestamp >= sinceTimestamp);
   const hourlySnapshots = hourlyToSnapshots(
     mergeHourly(
@@ -320,8 +336,29 @@ export async function getSnapshots(
       memoryCurrentHourStore.get(serverId) ?? null,
     ),
   )
-    .filter((s) => s.timestamp >= sinceTimestamp && s.timestamp < oldestRawTs)
+    .filter((s) => s.timestamp >= sinceTimestamp && s.timestamp < oldestRawHour)
     .sort((a, b) => a.timestamp - b.timestamp);
 
   return [...hourlySnapshots, ...rawFiltered];
+}
+
+let warnedAboutCutover = false;
+
+export async function getSnapshots(serverId: string, since: number): Promise<PopulationSnapshot[]> {
+  const server = servers.find(item => item.id === serverId);
+  if (!server) return [];
+  const cutover = process.env.POPULATION_LOGS_FROM;
+  if (cutover && !warnedAboutCutover && !Number.isFinite(Date.parse(cutover))) {
+    console.warn('[population-store] Invalid POPULATION_LOGS_FROM. Use a UTC ISO timestamp.');
+    warnedAboutCutover = true;
+  }
+  if (!hasPopulationIngestKey()) return getLegacySnapshots(serverId, since);
+
+  const now = Date.now();
+  // Manual queries and rollback snapshots can fill gaps even after cutover.
+  const [legacy, counts] = await Promise.all([
+    getLegacySnapshots(serverId, since),
+    readCounts(server, since, now),
+  ]);
+  return combineHistory(legacy, counts);
 }

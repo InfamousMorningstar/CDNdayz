@@ -38,7 +38,7 @@ export function Footer() {
           </div>
         </div>
         <div className="v2-footer-legal">
-          <p>© 2026–2027 CDN Network. DayZ® and the Bohemia Interactive® names and logos are trademarks of their respective owners. CDN DayZ is an independent community.</p>
+          <p>© {new Date().getFullYear()} CDN Network. DayZ® and the Bohemia Interactive® names and logos are trademarks of their respective owners. CDN DayZ is an independent community.</p>
           <details className="v2-footer-game">
             <summary>Tic-tac-toe</summary>
             <FooterTicTacToe />

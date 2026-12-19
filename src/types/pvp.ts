@@ -38,6 +38,47 @@ export interface PvPEvent {
   playerName?: string;
 }
 
+function boundedString(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length <= max && value.trim().length > 0;
+}
+
+/** Rebuild from known fields only. Historical migrations omit the upload time window. */
+export function parsePvPEvent(input: unknown, serverId: string, now?: number): PvPEvent | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const row = input as Record<string, unknown>;
+  const { id, ts, kind } = row;
+  if (!boundedString(id, 128) || row.serverId !== serverId ||
+      typeof ts !== 'number' || !Number.isSafeInteger(ts) || ts <= 0 ||
+      (now !== undefined && (ts <= now - 30 * 86_400_000 || ts >= now + 300_000)) ||
+      (kind !== 'kill' && kind !== 'connect' && kind !== 'disconnect')) return null;
+
+  const event: PvPEvent = { id, serverId, ts, kind };
+  for (const key of ['killerId', 'victimId', 'playerId', 'weapon', 'killerName', 'victimName',
+    'playerName', 'killerFaction', 'victimFaction'] as const) {
+    const value = row[key];
+    if (value === undefined) continue;
+    if (!boundedString(value, key.endsWith('Id') || key === 'weapon' ? 128 : 64)) return null;
+    event[key] = value;
+  }
+  for (const key of ['headshot', 'killerIsAI', 'victimIsAI'] as const) {
+    const value = row[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'boolean') return null;
+    event[key] = value;
+  }
+  // The Python agent emits null for unmeasured shots and melee kills.
+  const distance = row.distance;
+  if (distance != null) {
+    if (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0 || distance > 100_000) return null;
+    event.distance = distance;
+  }
+  if (kind === 'kill') {
+    if ((!event.killerIsAI && (!event.killerId || !event.killerName)) ||
+        (!event.victimIsAI && (!event.victimId || !event.victimName))) return null;
+  } else if (!event.playerId || !event.playerName) return null;
+  return event;
+}
+
 export interface PlayerAggregate {
   playerId: string;
   playerName: string;

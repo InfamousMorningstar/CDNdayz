@@ -31,21 +31,32 @@ export function normalizeMapName(mapValue: string): string {
   return mapAliases[normalized] || mapValue;
 }
 
+// GameDig's `raw` fields vary by game and protocol, so treat them as unknown.
+type QueryState = {
+  name?: unknown;
+  map?: unknown;
+  players?: unknown;
+  maxplayers?: unknown;
+  raw?: Record<string, unknown>;
+} | null | undefined;
+
 export function getLiveServerName(state: unknown, fallback: string): string {
+  const live = state as QueryState;
   const candidate =
-    (state as any)?.name ||
-    (state as any)?.raw?.hostname ||
-    (state as any)?.raw?.name ||
+    live?.name ||
+    live?.raw?.hostname ||
+    live?.raw?.name ||
     fallback;
   const safe = typeof candidate === 'string' ? candidate.trim() : fallback;
   return safe || fallback;
 }
 
 export function getLiveServerMap(state: unknown, fallback: string): string {
+  const live = state as QueryState;
   const candidate =
-    (state as any)?.map ||
-    (state as any)?.raw?.map ||
-    (state as any)?.raw?.mission ||
+    live?.map ||
+    live?.raw?.map ||
+    live?.raw?.mission ||
     fallback;
   const safe = typeof candidate === 'string' ? candidate.trim() : fallback;
   return normalizeMapName(safe || fallback);
@@ -62,7 +73,8 @@ function toNumber(value: unknown): number | null {
   return null;
 }
 
-function extractPlayers(state: any): number {
+function extractPlayers(result: unknown): number {
+  const state = result as QueryState;
   const fromArray = Array.isArray(state?.players) ? state.players.length : null;
   const candidates = [
     fromArray,
@@ -75,7 +87,8 @@ function extractPlayers(state: any): number {
   return candidates.length > 0 ? Math.max(...candidates) : 0;
 }
 
-function extractMaxPlayers(state: any): number {
+function extractMaxPlayers(result: unknown): number {
+  const state = result as QueryState;
   const candidates = [
     toNumber(state?.maxplayers),
     toNumber(state?.raw?.maxplayers),

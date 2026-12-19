@@ -6,7 +6,7 @@ import { DepthScene } from '@/components/motion/DepthScene';
 import './onboarding.css';
 
 export const metadata: Metadata = {
-  title: 'Survival Guide | CDN',
+  title: 'Survival Guide', alternates: { canonical: '/new-player' },
   description: 'Learn the basics of survival, trading, and base building on CDN DayZ PvE servers.',
 };
 

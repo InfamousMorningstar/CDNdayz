@@ -7,7 +7,7 @@ import { getBuildingServerNames } from '@/lib/servers';
 import './catalog.css';
 
 export const metadata: Metadata = {
-  title: 'Features & Mods | CDN',
+  title: 'Features & Mods', alternates: { canonical: '/features' },
   description: 'Building systems and live launcher-verified mod details for every CDN DayZ server.',
 };
 

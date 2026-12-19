@@ -35,7 +35,7 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
             // Login successful
             onLogin(data.token);
             setPassword('');
-        } catch (err) {
+        } catch {
             setError('An error occurred. Please try again.');
         } finally {
             setIsLoading(false);

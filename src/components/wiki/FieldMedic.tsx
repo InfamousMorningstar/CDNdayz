@@ -25,7 +25,9 @@ const clues = {
   'Psi zone': ['Psionic zones', 'Mental state'],
 };
 type Clue = keyof typeof clues;
-const choices = Object.keys(clues) as Clue[];
+// Explicit lists so reordering `clues` can't move a cause into the symptoms row.
+const symptoms: Clue[] = ['Bleeding', 'Coughing', 'Vomiting', 'Losing health', 'Blurred vision', 'Yawning', 'Panic or hallucinations', 'Bruising', 'Pain icon', 'Organ injury icon'];
+const causes = (Object.keys(clues) as Clue[]).filter(k => !symptoms.includes(k));
 const regions: Record<string, Clue[]> = {
   Head: ['Blurred vision', 'Yawning', 'Panic or hallucinations', 'Pain icon'],
   Chest: ['Coughing', 'Bleeding', 'Organ injury icon', 'Pain icon'],
@@ -58,9 +60,9 @@ export function FieldMedic({ highlight }: {highlight: (value: string) => ReactNo
         <div>
           <p>For your DayZ character. Choose a body area to narrow the signs, or start with any clue.</p>
           <h3>What do you notice?</h3>
-          <div className="medic-chips">{options(choices.slice(0,10).filter(k => !area || regions[area].includes(k) || selected.includes(k)))}</div>
+          <div className="medic-chips">{options(symptoms.filter(k => !area || regions[area].includes(k) || selected.includes(k)))}</div>
           <h3>What happened recently?</h3>
-          <div className="medic-chips">{options(choices.slice(10))}</div>
+          <div className="medic-chips">{options(causes)}</div>
         </div>
       </div>
       <div className="medic-actions">

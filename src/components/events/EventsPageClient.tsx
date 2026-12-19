@@ -15,7 +15,9 @@ export function EventsPageClient({ events }: { events: Event[] }) {
   useEffect(() => {
     const tick = () => setNowMs(Date.now());
     tick();
-    const intervalId = window.setInterval(tick, 1000);
+    // Only needed to move events between upcoming/active/completed; the
+    // per-second countdown ticks inside OperationsCard.
+    const intervalId = window.setInterval(tick, 30_000);
     return () => window.clearInterval(intervalId);
   }, []);
 
@@ -66,7 +68,7 @@ export function EventsPageClient({ events }: { events: Event[] }) {
             <h2 id="upcoming-operations-heading">{featured?.computedStatus === 'active' ? 'Current operations' : 'Upcoming operations'}</h2>
           </div>
           {featured ? (
-            <OperationsCard activeEvent={featured} status={featured.computedStatus} nowMs={nowMs} />
+            <OperationsCard activeEvent={featured} status={featured.computedStatus} />
           ) : (
             <div className="event-standby">
               <h3>The next operation is in planning</h3>

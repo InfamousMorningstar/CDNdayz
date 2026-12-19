@@ -1,3 +1,4 @@
+import './intelligence.css';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -7,7 +8,7 @@ import { DepthScene } from '@/components/motion/DepthScene';
 import { servers } from '@/lib/servers';
 
 export const metadata: Metadata = {
-  title: 'Servers | CDN DayZ',
+  title: 'Servers', alternates: { canonical: '/servers' },
   description: 'Browse CDN DayZ servers, find your favorites, and copy a direct-connect address.',
 };
 
@@ -25,7 +26,7 @@ export default function ServersPage() {
         </div>
         <DepthScene className="directory-scene">
           <div className="directory-frame">
-            <Image src="/Images/namalsk-v2.webp" alt="" fill sizes="(max-width: 740px) 90vw, 575px" unoptimized preload />
+            <Image src="/Images/namalsk-v2.webp" alt="" fill sizes="(max-width: 740px) 90vw, 575px" preload />
           </div>
           <div className="directory-plaque">
             <span><Radio size={16} aria-hidden="true" /> CDN Network</span>

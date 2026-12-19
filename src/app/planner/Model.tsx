@@ -6,18 +6,25 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { edge, size, type Piece } from '@/lib/blueprint';
 
 export default function Model({ parts }: { parts: Piece[] }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const el = canvas.current;
-    if (!el) return;
+    const parent = host.current;
+    if (!parent) return;
+    // A canvas keeps one GL context for life, so each run needs its own;
+    // reusing one after forceContextLoss() below would leave 3D dead.
+    const el = document.createElement('canvas');
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', '3D base model. Drag to orbit and pinch or scroll to zoom.');
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas: el, antialias: true, alpha: true });
     } catch {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- only known once WebGL is tried
       setFailed(true);
       return;
     }
+    parent.append(el);
     const scene = new THREE.Scene();
     const cam = new THREE.OrthographicCamera(-5,5,5,-5,.1,100);
     const controls = new OrbitControls(cam, el);
@@ -102,8 +109,12 @@ export default function Model({ parts }: { parts: Piece[] }) {
       grid.dispose();
       box.dispose();
       palette.forEach(m=>m.dispose());
+      // Release the GL context now instead of waiting for GC; browsers cap
+      // live contexts at ~16.
+      renderer.forceContextLoss();
       renderer.dispose();
+      el.remove();
     };
   }, [parts]);
-  return failed ? <p>3D needs WebGL. Switch to Plan to keep building.</p> : <canvas ref={canvas} aria-label="3D base model. Drag to orbit and pinch or scroll to zoom." />;
+  return failed ? <p>3D needs WebGL. Switch to Plan to keep building.</p> : <div ref={host} />;
 }

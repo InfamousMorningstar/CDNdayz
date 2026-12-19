@@ -7,6 +7,13 @@ export interface PopulationSnapshot {
   timestamp: number;
   playerCount: number;
   maxPlayers: number;
+  source?: 'adm' | 'query';
+  joins?: number;
+  leaves?: number;
+  hourly?: boolean;
+  samples?: number;
+  peak?: number;
+  low?: number;
   status: 'online' | 'offline' | 'restarting';
 }
 
@@ -78,7 +85,7 @@ export interface ServerAnalytics {
   trendPercent: number;
   peakTime: string | null;       // ISO string (serialisable)
   quietestTime: string | null;   // ISO string (serialisable)
-  /** 0–23, local time */
+  /** 0–23, UTC */
   busiestHour: number | null;
   quietestHour: number | null;
   /** 0 = Sunday, 6 = Saturday */
@@ -87,6 +94,7 @@ export interface ServerAnalytics {
   insightSummary: string;
   bestTimeToPlay: string | null;
   nextBestWindow: string | null;
+  coverage: number;
   reliabilityScore: number;
   anomalySummary: string | null;
   forecast: ForecastPoint[];

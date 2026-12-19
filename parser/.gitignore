@@ -12,3 +12,6 @@ queue.jsonl
 queue.jsonl.tmp
 agent.log
 agent.log.*
+*.population.jsonl*
+# Logs copied from live servers contain player IDs and positions
+test-logs/*_live.ADM

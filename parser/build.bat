@@ -23,7 +23,12 @@ call .venv\Scripts\activate.bat
 echo Installing build dependencies...
 python -m pip install --upgrade pip >nul
 pip install -r requirements.txt
+if errorlevel 1 exit /b 1
 pip install pyinstaller
+if errorlevel 1 exit /b 1
+
+echo Running parser tests...
+python test_population.py
 if errorlevel 1 exit /b 1
 
 echo Building cdn-pvp-parser.exe...
@@ -35,11 +40,14 @@ pyinstaller ^
   parser.py
 if errorlevel 1 exit /b 1
 
+for %%F in (config.example.yaml install-service.bat uninstall-service.bat SETUP.md POPULATION.md) do copy /y %%F dist\ >nul
+
 echo.
 echo BUILD OK
 echo Executable: %CD%\dist\cdn-pvp-parser.exe
 echo.
-echo Next: copy cdn-pvp-parser.exe and config.example.yaml to the target machine,
+dist\cdn-pvp-parser.exe --version
+echo Next: copy the new files in dist to the target machine and add nssm.exe,
 echo       rename config.example.yaml to config.yaml, fill it in, then:
 echo         cdn-pvp-parser.exe test-config
 echo         cdn-pvp-parser.exe ping

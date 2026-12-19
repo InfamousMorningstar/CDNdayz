@@ -14,8 +14,8 @@
  *
  *   1. Cache-Control / s-maxage — the CDN serves most reads with no function
  *      invocation at all.
- *   2. getCachedLeaderboard — a KV-backed read-through cache shared by every
- *      Fluid instance, so a miss recomputes at most once per TTL globally.
+ *   2. cachedLeaderboard — a KV-backed cache and refresh lock shared by
+ *      Fluid instances for each period.
  *
  * The aggregation itself runs only on a miss in both.
  * ─────────────────────────────────────────────────────────────────────────
@@ -24,12 +24,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getEvents,
-  getCachedLeaderboard,
-  setCachedLeaderboard,
+  cachedLeaderboard,
   pvpServerIds,
 } from '@/lib/pvp-store';
 import { aggregate, periodCutoff, formatAIDisplayName } from '@/lib/pvp-aggregate';
-import { LeaderboardPeriod, PvPEvent } from '@/types/pvp';
+import type { LeaderboardPeriod, PvPEvent } from '@/types/pvp';
 
 const VALID_PERIODS: LeaderboardPeriod[] = ['daily', 'weekly', 'monthly', 'alltime'];
 
@@ -146,14 +145,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     ? Math.min(Math.max(limitParam, 1), MAX_LIMIT)
     : 50;
 
-  let payload = await getCachedLeaderboard<LeaderboardPayload>(period);
+  // Only the normalized period identifies a roster. Slice limits after lookup.
   let cacheHit = true;
-
-  if (!payload) {
+  const payload = await cachedLeaderboard(period, () => {
     cacheHit = false;
-    payload = await computeLeaderboard(period, Date.now());
-    await setCachedLeaderboard(period, payload);
-  }
+    return computeLeaderboard(period, Date.now());
+  });
 
   // Rosters are cached at MAX_LIMIT; narrow to what this request asked for.
   const body = {

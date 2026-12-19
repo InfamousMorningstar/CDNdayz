@@ -3,7 +3,7 @@
 // Pure aggregation of raw PvP events into per-player rollups for the
 // leaderboard. No I/O — given a list of events, returns ranked players.
 
-import { PvPEvent, PlayerAggregate, LeaderboardPeriod, LongestShotRecord } from '@/types/pvp';
+import type { PvPEvent, PlayerAggregate, LeaderboardPeriod, LongestShotRecord } from '@/types/pvp';
 
 export function periodCutoff(period: LeaderboardPeriod, now = Date.now()): number {
   switch (period) {
@@ -23,11 +23,6 @@ export function formatAIDisplayName(faction?: string): string {
 }
 
 /** Render either the player's real name or an AI faction label. */
-function killerDisplay(ev: PvPEvent): string {
-  if (ev.killerIsAI) return formatAIDisplayName(ev.killerFaction);
-  return ev.killerName ?? 'Unknown';
-}
-
 function victimDisplay(ev: PvPEvent): string {
   if (ev.victimIsAI) return formatAIDisplayName(ev.victimFaction);
   return ev.victimName ?? 'Unknown';

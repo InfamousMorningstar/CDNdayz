@@ -18,15 +18,11 @@ export type WipeDates = {
 
 async function readWipeDates() {
     // Use Vercel KV in production
-    if (process.env.KV_URL) {
-        try {
-            const { kv } = await import('@vercel/kv');
-            const data = await kv.get(WIPE_DATES_KEY);
-            return data || getDefaultWipeDates();
-        } catch (error) {
-            console.error('Error reading from Vercel KV:', error);
-            // Fallback to file system
-        }
+    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+        // Let a failed read throw. Serving the bundled file instead would show
+        // old data, and the editor could then save it over the real data.
+        const { kv } = await import('@vercel/kv');
+        return (await kv.get(WIPE_DATES_KEY)) || getDefaultWipeDates();
     }
 
     // Fallback to local file system (development)
@@ -41,14 +37,14 @@ async function readWipeDates() {
 
 async function writeWipeDates(data: WipeDates) {
     // Use Vercel KV in production
-    if (process.env.KV_URL) {
+    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
         try {
             const { kv } = await import('@vercel/kv');
             await kv.set(WIPE_DATES_KEY, data);
             return true;
         } catch (error) {
             console.error('Error writing to Vercel KV:', error);
-            // Fallback to file system
+            return false;
         }
     }
 
@@ -72,20 +68,20 @@ function getDefaultWipeDates(): WipeDates {
     };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
     try {
+        // Vercel's CDN ignores no-store on the request, so the admin editor adds
+        // ?fresh=... to skip the cached copy. Visitors see a save within two minutes.
+        const fresh = new URL(request.url).searchParams.has('fresh');
         const wipeDates = await readWipeDates();
-        // Wipe dates change a few times a year, so let the CDN serve this and
-        // skip the function invocation on every /wipe-info visit. Admin edits
-        // via PUT take up to the s-maxage window to appear publicly.
         return NextResponse.json(wipeDates, {
-            headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' },
+            headers: { 'Cache-Control': fresh ? 'private, no-store' : 'public, s-maxage=60, stale-while-revalidate=60' },
         });
     } catch (error) {
         console.error('Error fetching wipe dates:', error);
         return NextResponse.json(
             { error: 'Failed to fetch wipe dates' },
-            { status: 500 }
+            { status: 500, headers: { 'Cache-Control': 'no-store' } }
         );
     }
 }
@@ -99,19 +95,20 @@ export async function PUT(req: NextRequest) {
             );
         }
 
-        const body = await req.json();
+        const body = await req.json().catch(() => null);
 
         // Validate the structure
         if (
-            typeof body.nextWipeWindow !== 'string' ||
+            !body || typeof body.nextWipeWindow !== 'string' || body.nextWipeWindow.length > 128 ||
+            typeof body.windowEndsOn !== 'string' ||
             !/^\d{4}-\d{2}-\d{2}$/.test(body.windowEndsOn) ||
             !Number.isFinite(Date.parse(body.windowEndsOn)) ||
             new Date(body.windowEndsOn).toISOString().slice(0,10) !== body.windowEndsOn ||
             body.windowEndsOn < new Date().toISOString().slice(0, 10) ||
             typeof body.wipeCycleMonths !== 'number' ||
             typeof body.estimatedDaysUntilWipe !== 'number' ||
-            typeof body.lastWipeDate !== 'string' ||
-            typeof body.notes !== 'string'
+            typeof body.lastWipeDate !== 'string' || body.lastWipeDate.length > 128 ||
+            typeof body.notes !== 'string' || body.notes.length > 2000
         ) {
             return NextResponse.json(
                 { error: 'Invalid wipe dates format' },

@@ -4,7 +4,7 @@
  * Receives a batch of PvP events from the parser-agent and persists them
  * to the KV store with dedupe.
  *
- * Auth: parser must send `X-Ingest-Key: <PVP_INGEST_KEY>`.
+ * Auth: parser must send its machine or legacy PvP key in X-Ingest-Key.
  *
  * Request body:
  *   {
@@ -17,28 +17,24 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ingestEvents, getStoreInfo, pvpServerIds } from '@/lib/pvp-store';
-import { PvPEvent } from '@/types/pvp';
+import { authenticateIngest } from '@/lib/ingest-auth';
+import { readIngestText } from '@/lib/session';
+import { parsePvPEvent } from '@/types/pvp';
 
 const MAX_BATCH = 1000;
+const MAX_BYTES = 1_048_576;
 
 const validServerIds = new Set(pvpServerIds);
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const expected = process.env.PVP_INGEST_KEY;
-  if (!expected) {
-    return NextResponse.json(
-      { error: 'PVP_INGEST_KEY is not configured on the server' },
-      { status: 503 },
-    );
-  }
-  const provided = req.headers.get('x-ingest-key');
-  if (provided !== expected) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = authenticateIngest('pvp', req);
+  if (auth.status !== 200) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   let body: unknown;
   try {
-    body = await req.json();
+    const text = await readIngestText(req, MAX_BYTES);
+    if (text === null) return NextResponse.json({ error: 'Batch too large' }, { status: 413 });
+    body = JSON.parse(text);
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
@@ -48,12 +44,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   const { serverId, events } = body as { serverId?: unknown; events?: unknown };
 
-  if (typeof serverId !== 'string' || !validServerIds.has(serverId)) {
-    return NextResponse.json(
-      { error: 'Unknown serverId', validIds: [...validServerIds] },
-      { status: 400 },
-    );
-  }
   if (!Array.isArray(events)) {
     return NextResponse.json({ error: 'events must be an array' }, { status: 400 });
   }
@@ -63,9 +53,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { status: 413 },
     );
   }
+  if (typeof serverId !== 'string' || !validServerIds.has(serverId)) {
+    return NextResponse.json({ error: 'Unknown serverId' }, { status: 400 });
+  }
+  if (!auth.allows(serverId)) {
+    return NextResponse.json({ error: 'Server not allowed for this key' }, { status: 403 });
+  }
 
-  const typedEvents = events as PvPEvent[];
+  const now = Date.now();
+  const typedEvents = events.map(event => parsePvPEvent(event, serverId, now)).filter(event => event !== null);
   const result = await ingestEvents(serverId, typedEvents);
+  result.rejected += events.length - typedEvents.length;
   const info = await getStoreInfo();
 
   return NextResponse.json({ ...result, backend: info.backend });

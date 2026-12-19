@@ -55,11 +55,19 @@ export function Navbar() {
       (menu === 'mobile' ? mobileButton : resourcesButton).current?.focus();
     }
 
+    // Keyboard users tabbing out of the header should not leave a menu open.
+    function closeOnFocusOut(event: FocusEvent) {
+      const next = event.target as Node | null;
+      if (next && !headerRef.current?.contains(next)) setOpenMenu(null);
+    }
+
     document.addEventListener('pointerdown', closeOutside);
     document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('focusin', closeOnFocusOut);
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('focusin', closeOnFocusOut);
     };
   }, [menu]);
 

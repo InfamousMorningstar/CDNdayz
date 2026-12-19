@@ -5,7 +5,7 @@ import { DepthScene } from '@/components/motion/DepthScene';
 import './construction.css';
 
 export const metadata: Metadata = {
-  title: 'Building Rules | CDN',
+  title: 'Building Rules', alternates: { canonical: '/rules/building' },
   description: 'Detailed base building regulations, distances, and guidelines for the CDN DayZ PvE Network.',
 };
 

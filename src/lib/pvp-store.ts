@@ -8,7 +8,8 @@
 // Aggregation (kills, K/D, headshots, playtime) is computed on demand
 // in src/lib/pvp-aggregate.ts.
 
-import { PvPEvent } from '@/types/pvp';
+import type { VercelKV } from '@vercel/kv';
+import { parsePvPEvent, type PvPEvent } from '@/types/pvp';
 import { servers } from '@/lib/servers';
 
 // Retired IDs keep their stored history and can still drain queued parser events.
@@ -21,59 +22,71 @@ export const pvpServerIds = [
 ];
 
 const KV_KEY_PREFIX = 'cdn:pvp:events:';
-// Holds ~3-10 days of events depending on server activity. Older events
-// fall off the end. Bump if you need a longer history window.
 const MAX_EVENTS_PER_SERVER = 25_000;
-// Dedupe ring — last N event IDs seen per server. Anything older is
-// assumed unique (cheap false-positive trade-off).
-const DEDUPE_RING_SIZE = 2_000;
-
 const memoryStore = new Map<string, PvPEvent[]>();
 
-interface KVClient {
-  get<T = unknown>(key: string): Promise<T | null>;
-  set(key: string, value: unknown): Promise<unknown>;
+async function getKV() {
+  if (!process.env.KV_REST_API_URL || !process.env.KV_REST_API_TOKEN) return false;
+  return (await import('@vercel/kv')).kv;
 }
 
-let kvClient: KVClient | false | null = null;
+// Index by time, but use the ID as member so retries with a changed body
+// cannot replace an event. Evict the corresponding hash entries atomically.
+const SAVE_EVENTS = `
+local index, bodies = KEYS[1], KEYS[2]
+local accepted = 0
+for i = 2, #ARGV, 3 do
+  local id = ARGV[i]
+  if redis.call('ZADD', index, 'NX', ARGV[i+1], id) == 1 then
+    redis.call('HSET', bodies, id, ARGV[i+2])
+    accepted = accepted + 1
+  end
+end
+local excess = redis.call('ZCARD', index) - tonumber(ARGV[1])
+if excess > 0 then
+  local old = redis.call('ZRANGE', index, 0, excess-1)
+  redis.call('ZREMRANGEBYRANK', index, 0, excess-1)
+  for _,id in ipairs(old) do redis.call('HDEL', bodies, id) end
+end
+return accepted
+`;
 
-async function getKV(): Promise<KVClient | false> {
-  if (kvClient !== null) return kvClient;
-  if (!process.env.KV_REST_API_URL || !process.env.KV_REST_API_TOKEN) {
-    kvClient = false;
-    return false;
-  }
-  try {
-    const { kv } = await import('@vercel/kv');
-    kvClient = kv as unknown as KVClient;
-    return kvClient;
-  } catch {
-    kvClient = false;
-    return false;
-  }
+function appendEvents(kv: VercelKV, keys: string[], events: PvPEvent[]) {
+  // Prefix IDs to keep the KV client's JSON decoding from coercing numeric IDs.
+  const args = events.flatMap(e => ['id:' + e.id, e.ts, JSON.stringify(e)]);
+  return kv.eval<(number | string)[], number>(SAVE_EVENTS, keys, [MAX_EVENTS_PER_SERVER, ...args]);
 }
 
-function eventsKey(serverId: string): string {
-  return `${KV_KEY_PREFIX}${serverId}`;
-}
+// A pending marker lets a later request resume an interrupted import even
+// when the first chunk has already created the index. Replays use ZADD NX.
+const NEEDS_MIGRATION = `
+local state = redis.call('GET', KEYS[2])
+if state == 'ready' then return 0 end
+if not state and redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+if not redis.call('SET', KEYS[3], '1', 'NX', 'EX', 30) then return -1 end
+redis.call('SET', KEYS[2], 'pending')
+return 1
+`;
 
-async function loadEvents(serverId: string): Promise<PvPEvent[]> {
-  const kv = await getKV();
-  if (kv) {
-    const list = await kv.get<PvPEvent[]>(eventsKey(serverId));
-    return list ?? [];
+async function eventKeys(kv: VercelKV, serverId: string) {
+  const prefix = `${KV_KEY_PREFIX}{${serverId}}`;
+  const keys = [prefix + ':index', prefix + ':bodies'];
+  const marker = prefix + ':migration';
+  const claim = () => kv.eval<[], number>(NEEDS_MIGRATION, [keys[0], marker, marker + ':lock'], []);
+  let state = await claim();
+  while (state === -1) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    state = await claim();
   }
-  return memoryStore.get(serverId) ?? [];
-}
+  if (state === 0) return keys;
 
-async function persistEvents(serverId: string, events: PvPEvent[]): Promise<void> {
-  const trimmed = events.slice(-MAX_EVENTS_PER_SERVER);
-  const kv = await getKV();
-  if (kv) {
-    await kv.set(eventsKey(serverId), trimmed);
-    return;
+  const legacy = await kv.get<unknown[]>(KV_KEY_PREFIX + serverId) ?? [];
+  for (let i = 0; i < legacy.length; i += 500) {
+    const batch = legacy.slice(i, i + 500).map(e => parsePvPEvent(e, serverId)).filter(e => e !== null);
+    if (batch.length) await appendEvents(kv, keys, batch);
   }
-  memoryStore.set(serverId, trimmed);
+  await kv.set(marker, 'ready');
+  return keys;
 }
 
 export interface IngestResult {
@@ -82,61 +95,47 @@ export interface IngestResult {
   rejected: number;
 }
 
-/**
- * Append a batch of events for a single server, dropping any whose id has
- * been seen within the dedupe ring.
- */
-export async function ingestEvents(
-  serverId: string,
-  incoming: PvPEvent[],
-): Promise<IngestResult> {
-  const existing = await loadEvents(serverId);
-  const recentIds = new Set(
-    existing.slice(-DEDUPE_RING_SIZE).map((e) => e.id),
-  );
+export async function ingestEvents(serverId: string, incoming: PvPEvent[]): Promise<IngestResult> {
+  const events = incoming.filter(e => e.serverId === serverId && e.id && e.ts && e.kind);
+  const rejected = incoming.length - events.length;
+  if (!events.length) return { accepted: 0, duplicates: 0, rejected };
 
+  const kv = await getKV();
   let accepted = 0;
-  let duplicates = 0;
-  let rejected = 0;
-
-  const toAdd: PvPEvent[] = [];
-  for (const ev of incoming) {
-    if (!ev.id || !ev.serverId || !ev.ts || !ev.kind) {
-      rejected += 1;
-      continue;
+  if (kv) {
+    accepted = await appendEvents(kv, await eventKeys(kv, serverId), events);
+  } else {
+    // No await between the local read and write.
+    const all = memoryStore.get(serverId) ?? [];
+    const ids = new Set(all.map(e => e.id));
+    for (const event of events) {
+      if (ids.has(event.id)) continue;
+      ids.add(event.id);
+      all.push(event);
+      accepted++;
     }
-    if (ev.serverId !== serverId) {
-      rejected += 1;
-      continue;
-    }
-    if (recentIds.has(ev.id)) {
-      duplicates += 1;
-      continue;
-    }
-    recentIds.add(ev.id);
-    toAdd.push(ev);
-    accepted += 1;
+    all.sort((a, b) => a.ts - b.ts);
+    memoryStore.set(serverId, all.slice(-MAX_EVENTS_PER_SERVER));
   }
-
-  if (toAdd.length > 0) {
-    // Sort by timestamp before append so the rolling window stays ordered.
-    toAdd.sort((a, b) => a.ts - b.ts);
-    await persistEvents(serverId, [...existing, ...toAdd]);
-  }
-
-  return { accepted, duplicates, rejected };
+  return { accepted, duplicates: events.length - accepted, rejected };
 }
 
-/**
- * Read events for a server, optionally restricted to events newer than `sinceTs`.
- */
-export async function getEvents(
-  serverId: string,
-  sinceTs?: number,
-): Promise<PvPEvent[]> {
-  const all = await loadEvents(serverId);
-  if (sinceTs === undefined) return all;
-  return all.filter((e) => e.ts >= sinceTs);
+/** Only fetch bodies in the requested leaderboard period. */
+export async function getEvents(serverId: string, sinceTs = 0): Promise<PvPEvent[]> {
+  const kv = await getKV();
+  if (!kv) return (memoryStore.get(serverId) ?? []).filter(e => e.ts >= sinceTs);
+
+  const [index, bodies] = await eventKeys(kv, serverId);
+  const ids = await kv.zrange<string[]>(index, sinceTs, '+inf', { byScore: true });
+  const events: PvPEvent[] = [];
+  for (let i = 0; i < ids.length; i += 1000) {
+    const batch = ids.slice(i, i + 1000);
+    const rows = await kv.hmget<Record<string, PvPEvent>>(bodies, ...batch);
+    for (const id of batch) {
+      if (rows?.[id]) events.push(rows[id]);
+    }
+  }
+  return events;
 }
 
 export async function getStoreInfo(): Promise<{ backend: 'kv' | 'memory' }> {
@@ -170,6 +169,40 @@ const leaderboardMemoryCache = new Map<string, CachedLeaderboard<unknown>>();
 
 function leaderboardKey(period: string): string {
   return `${LEADERBOARD_KEY_PREFIX}${period}`;
+}
+
+const refreshing = new Map<string, Promise<unknown>>();
+
+/** Coalesce local misses and let only one instance refresh each period. */
+export async function cachedLeaderboard<T>(period: string, compute: () => Promise<T>): Promise<T> {
+  const cached = await getCachedLeaderboard<T>(period);
+  if (cached) return cached;
+  const pending = refreshing.get(period);
+  if (pending) return pending as Promise<T>;
+
+  const refresh = async () => {
+    const kv = await getKV();
+    if (kv) {
+      const lock = leaderboardKey(period) + ':refresh';
+      // The lease expires well before the next 60s refresh. On a cold start,
+      // wait for the owner to publish or reclaim its lease if it crashed.
+      let delay = 100;
+      while (!await kv.set(lock, '1', { nx: true, ex: 15 })) {
+        const stale = await getCachedLeaderboard<T>(period, 5 * 60_000);
+        if (stale) return stale;
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay = Math.min(1000, delay * 2);
+      }
+      const published = await getCachedLeaderboard<T>(period);
+      if (published) return published;
+    }
+    const payload = await compute();
+    await setCachedLeaderboard(period, payload);
+    return payload;
+  };
+  const work = refresh().finally(() => refreshing.delete(period));
+  refreshing.set(period, work);
+  return work;
 }
 
 /**

@@ -11,6 +11,7 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<'news' | 'wipe'>('news');
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after hydration
     setToken(sessionStorage.getItem('admin-token'));
   }, []);
 

@@ -1,0 +1,38 @@
+# Server intelligence
+
+The Windows parser can send population readings to the website over outbound HTTPS. Run one instance on each host. Vercel needs no remote login, open management port or access to the profiles folders. The directory still uses game queries for current status.
+
+## Before enabling
+
+1. Keep the existing GitHub workflow active during verification. Back up the parser configuration, state file and queues. Preserve the state and queue paths when upgrading to avoid replaying old PvP events.
+2. In the website environment, configure the existing Redis REST integration with `KV_REST_API_URL` and `KV_REST_API_TOKEN`. It must support Lua and sorted sets. Create a separate random key for each machine: `POPULATION_INGEST_KEY_DAYZ_BOX` and `POPULATION_INGEST_KEY_FIVEM_BOX`. Every ingest key, including the PvP ones, must be different or the website refuses all uploads. Each key only works for the servers on its machine. Keep them out of Git, screenshots and client-side environment variables. Leave `POPULATION_LOGS_FROM` blank. Release the website with the new endpoint before enabling the agents.
+3. For each CDN instance, check for `-adminLog` in the startup arguments and `adminLogPlayerList = 1;` in `serverDZ.cfg`. Apply changes during a planned restart. Confirm the latest ADM contains lines like `12:05:00 | ##### PlayerList log: 3 players` around five minutes apart. See [Bohemia's server configuration](https://community.bistudio.com/wiki/DayZ%3AServer_Configuration) and [administration logs](https://community.bistudio.com/wiki/DayZ%3AAdministration_Logs). Verify that the log clock matches the host clock or UTC. Synchronize system time.
+4. Set `website.population_key` in the private `config.yaml` to this machine's population key. Preserve the PvP key and use the final HTTPS URL ending in `/api/pvp/ingest`. The agent sends counts to `/api/population/ingest` on the same domain. Redirects are disabled. Set `website.adm_clock` to `local` for the host's time or `utc` for UTC logs. This setting also applies to PvP events. If known, set each server's `max_players` to its configured capacity. Omit it if unknown.
+5. Use [config.example.yaml](config.example.yaml) as the ID reference. Keep only the entries on the current machine. Replace every example directory with the correct profiles path. The DayZ box has seven CDN servers. The FiveM box has four. Hashima retains its historical ID `walking-dead`. Exclude rented instances. Never monitor a shared folder containing another instance's logs.
+6. Check the replacement binary with `cdn-pvp-parser.exe --version`, then `cdn-pvp-parser.exe --config config.yaml test-config`. Confirm the clock setting, directories and file counts. This command does not send data. Then run `ping`, which sends empty batches to confirm the key is accepted for every server. Stop the old service before replacing its executable. Keep the filename and path expected by the service. Start the upgraded service on one host first.
+
+## Verify and switch
+
+- Check for a **CLOCK WARNING** at startup or during `test-config`. The agent compares each server's newest PlayerList timestamp with the host clock. A difference over five minutes in either direction can indicate a stale log, an incorrect `website.adm_clock` setting or a host clock that needs synchronization.
+- Check the parser logs for accepted and rejected counts. A successful upload returns HTTP 200 with, for example, `{"accepted": 3, "rejected": 1}`. Accepted counts new writes. Rejected includes invalid, expired and superseded rows, including retries of an already stored reading. A reading up to five minutes ahead is allowed. One row outside the time window does not discard valid neighbors.
+- After two readings, open [Analytics](/servers?view=analytics#server-directory) and select each server. Look for **Server log**, recent counts and reported intervals. Compare with the numeric ADM header and a directory query taken near the same time. A query can differ when people join or leave between samples. The public history endpoint at `/api/population/history/namalsk?range=6h` exposes the source on log records as `adm`.
+- Repeat on the other host. Verify all 11 servers over a restart and a quiet period. A zero-player reading is valid. A missing header produces a gap. If no header appears, check the instance configuration before switching.
+- Once the workflow change is on the default branch and both hosts are reliable, set the GitHub repository variable `POPULATION_COLLECTOR` to `logs`. Scheduled collection jobs will skip. Manual dispatch remains available. Alternatively disable the workflow completely. You can record the UTC cutover in `POPULATION_LOGS_FROM` as an ISO timestamp. An invalid value logs a warning once. Queries fill gaps across all ranges, including after cutover. Use the final HTTPS snapshot URL because the workflow does not follow redirects.
+- For rollback, restore scheduled collection and clear `POPULATION_LOGS_FROM`. Clear the agents' population keys and restart them to stop uploads. Keeping the website keys allows historical log records to remain visible alongside new query samples. Removing both switches the website back to query history only.
+
+## Queue and retries
+
+The population queue sits beside the PvP queue. Each feed retries independently after network errors, redirects, HTTP 401, 404, 408, 429 or 5xx. The first delay is 7.5–10 seconds. The delay doubles with jitter up to 15 minutes and resets on success. A longer `Retry-After` in seconds or HTTP date format takes precedence. HTTP 403 means the server is not covered by this machine's key: only that server's readings wait, and the others keep going. The agent continues tailing logs while waiting and prunes population readings older than seven days, including those behind a failed batch.
+
+A successful acknowledgement removes the batch, including rejected rows. HTTP 400 means a structural error such as an unknown server ID or an unexpected field. HTTP 413 means the body exceeded 16 KiB. The agent logs and drops these permanent errors. Check the configuration and batch format before replaying data.
+
+## Data and limits
+
+- Each upload contains a CDN server ID and up to 96 timestamped counts. The population endpoint rejects unknown fields. Player names, identities, positions, raw logs and combat records are excluded. The existing PvP feed is separate. No Steam accounts or progression are required.
+- Arrivals and departures count connection events, including reconnects. They are included only between consecutive headers 4–6 minutes apart in the same log. The first reading after rotation or a gap starts a new interval.
+- Each five-minute UTC slot keeps its newest log reading. Log data takes priority over overlapping queries. The raw window is seven days, with hourly summaries up to one year. Older summaries preserve the peak and low, with their time known to the hour. Counts arriving more than seven days late expire. Coverage measures observed player counts against expected intervals. It cannot establish server uptime.
+- The dashboard hides the latest count after 12 minutes without a reading. Charts use browser time. The weekly grid and hourly estimates use UTC. Estimates reflect past activity and can miss unusual events or wipes.
+
+## Offline checks
+
+From the repository root on Windows, run `parser\.venv\Scripts\python.exe parser/test_population.py` and `node --experimental-strip-types --test scripts/population.test.mjs` with Node 22.17 or later. These use synthetic data and local memory. The production Redis connection and each machine's ADM format must be verified separately.

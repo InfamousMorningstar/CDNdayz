@@ -5,6 +5,8 @@ kill / connect / disconnect events, and ships them in batches to the CDN
 website's `/api/pvp/ingest` endpoint. The website aggregates these into
 the PvP scoreboard.
 
+For optional server population reporting, see [Server intelligence](POPULATION.md).
+
 ```
 [DayZ server box, Windows]                [cdndayz.com]
   *.ADM files                              POST /api/pvp/ingest
@@ -46,7 +48,7 @@ Copy `config.example.yaml` to `config.yaml` in the same folder, then edit:
    a password.
 2. **`servers`** — one entry per DayZ server hosted on this machine.
    - `id` must match exactly an id used on the CDN website
-     (e.g. `chernarus-hardcore`, `livonia-snow`). Ask if unsure.
+     (e.g. `namalsk`, `deerisle`). Ask if unsure.
    - `log_dir` is the folder containing `*.ADM` files (usually the DayZ
      server's `profiles` folder).
 
@@ -54,9 +56,9 @@ Example:
 
 ```yaml
 servers:
-  - id: chernarus-hardcore
-    name: "CDN Chernarus Hardcore"
-    log_dir: 'C:\DayZServers\Chernarus\profiles'
+  - id: namalsk
+    name: "Namalsk"
+    log_dir: 'C:\DayZServers\Namalsk\profiles'
 ```
 
 ### Step 3 — Verify the config and connection
@@ -75,9 +77,9 @@ Then check the website is reachable and the key is correct:
 cdn-pvp-parser.exe ping
 ```
 
-You want to see `auth OK, endpoint reachable.` (HTTP 400 is expected here —
-it just means the test serverId is intentionally invalid, which proves auth
-worked.)
+It checks every configured server on each feed and should report success for
+all of them. 401 means the key is wrong, 403 means the key belongs to the
+other machine, and 400 means the server `id` is wrong.
 
 ### Step 4 — Run it
 
@@ -98,8 +100,12 @@ Press `Ctrl+C` to stop cleanly.
    in the same folder as `install-service.bat`.
 2. Right-click `install-service.bat` → **Run as administrator**.
 
-That's it. The service is named `CDN-PvP-Parser`, starts on boot, and
-auto-restarts on crash. To stop or remove later, run `uninstall-service.bat`
+The script tests the config and keys first and changes nothing if they fail.
+The service is named `CDN-PvP-Parser`, starts on boot, and auto-restarts on
+crash. It runs as its own restricted account (`NT SERVICE\CDN-PvP-Parser`):
+read-only on this folder and the log folders, write access only to
+`C:\ProgramData\CDN-PvP-Parser`. `config.yaml` then opens only for
+administrators. To stop or remove later, run `uninstall-service.bat`
 as administrator.
 
 ---
@@ -110,7 +116,7 @@ For every kill in the `.ADM` logs:
 
 | field         | example                              |
 |---------------|--------------------------------------|
-| `serverId`    | `chernarus-hardcore`                 |
+| `serverId`    | `namalsk`                            |
 | `ts`          | unix epoch ms                        |
 | `kind`        | `kill`                               |
 | `killerName`  | `Bob`                                |
@@ -148,8 +154,21 @@ config if you prefer):
 | `agent.log`       | Rotating log (5 MB × 5 generations)              |
 
 If you ever want a clean re-ingest from scratch, stop the service, delete
-`state.json` and `queue.jsonl`, then start it again. The website will dedupe
-any events it has already seen, so re-shipping is safe.
+`state.json`, then start it again. The website will dedupe any events it has
+already seen, so re-shipping is safe. Keep the queue files: they hold events
+that were never delivered.
+
+---
+
+## Upgrading from v0.2.0 or earlier
+
+1. Stop the service **before** replacing `cdn-pvp-parser.exe`, ideally during a
+   planned DayZ restart. Keep `state.json` and the queue files.
+2. Put this machine's own key in `config.yaml` and check `adm_clock`. Older
+   versions sent PvP times as if the log clock were UTC. Now they are converted,
+   so a play session spanning the upgrade can show the wrong length once.
+   Event IDs are unchanged, so nothing is counted twice.
+3. Run `install-service.bat` as administrator again.
 
 ---
 
@@ -157,10 +176,12 @@ any events it has already seen, so re-shipping is safe.
 
 | symptom                                              | what it means / fix                                      |
 |------------------------------------------------------|----------------------------------------------------------|
-| `ingest 401` in log                                  | `ingest_key` doesn't match `PVP_INGEST_KEY` on website   |
-| `[chernarus-hardcore] log_dir does not exist`        | Wrong path in config, or DayZ hasn't created the profile dir yet |
+| HTTP 401 in log or `ping`                            | The key doesn't match this machine's key on the website  |
+| HTTP 403 in log or `ping`                            | That server belongs to the other machine's key. Its events wait in the queue; other servers carry on |
+| `[namalsk] log_dir does not exist`                   | Wrong path in config, or DayZ hasn't created the profile dir yet |
 | `Unknown serverId` HTTP 400                          | `id` in config doesn't match `src/lib/servers.ts`        |
-| Service won't start                                  | Check `service-stderr.log` next to the .exe              |
+| Service won't start                                  | Check `C:\ProgramData\CDN-PvP-Parser\service-stderr.log` |
+| Times on the scoreboard are hours off                | `adm_clock` in config.yaml doesn't match the log clock   |
 | Events show up but `headshot` is always false        | DayZ is logging hits in a non-standard format — open an issue with a sample line |
 | Scoreboard shows mock data                           | No events have been ingested yet for that period         |
 
@@ -185,12 +206,13 @@ installs deps, and runs PyInstaller.
 
 ## Website side (for the maintainer)
 
-The agent POSTs to `/api/pvp/ingest` with header `X-Ingest-Key`. Two env
-vars need to be set on Vercel:
+The agent POSTs to `/api/pvp/ingest` with header `X-Ingest-Key`. Set these
+on Vercel:
 
 | env var              | purpose                                          |
 |----------------------|--------------------------------------------------|
-| `PVP_INGEST_KEY`     | Shared secret. Generate with `openssl rand -hex 32` |
+| `PVP_INGEST_KEY_DAYZ_BOX`, `PVP_INGEST_KEY_FIVEM_BOX` | One key per machine, all different. Generate with `openssl rand -hex 32` |
+| `PVP_INGEST_KEY`     | Old shared key, valid for every server. Delete it once both machines have their own and their queues are empty |
 | `KV_REST_API_URL` + `KV_REST_API_TOKEN` | Already set for population store; reused |
 
 The scoreboard page (`/pvp-scoreboard`) calls `/api/pvp/stats?period=...`

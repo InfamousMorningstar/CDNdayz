@@ -4,7 +4,7 @@ import { EventsPageClient } from '@/components/events/EventsPageClient';
 import './events.css';
 
 export const metadata: Metadata = {
-  title: 'Events Schedule | CDN',
+  title: 'Events Schedule', alternates: { canonical: '/events' },
   description: 'Participate in unique DayZ PvE events on the CDN network. View active and upcoming community events.',
 };
 

@@ -69,7 +69,7 @@ export function FooterTicTacToe() {
   const play = (index: number) => {
     if (board[index] !== null || winner(board, 'O') || isBoardFull) return;
 
-    let next = [...board];
+    const next = [...board];
     next[index] = 'X';
 
     // Cheat layer: if player forms a winning line, silently jam it.

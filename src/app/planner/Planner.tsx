@@ -39,10 +39,17 @@ export default function Planner() {
     if (location.hash) window.history.replaceState(null,'',location.pathname);
   }
   useEffect(() => {
-    if (!location.hash.startsWith('#plan=')) return;
-    const shared = decode(location.hash.slice(6));
-    if (shared) { resetTools(shared); setNotice('Shared plan loaded. Save to keep it on this browser.'); }
-    else setNotice('Invalid plan link. Showing the starter layout.');
+    // Also listen for hashchange so pasting a second share link into the
+    // same tab loads it.
+    function loadShared() {
+      if (!location.hash.startsWith('#plan=')) return;
+      const shared = decode(location.hash.slice(6));
+      if (shared) { resetTools(shared); setNotice('Shared plan loaded. Save to keep it on this browser.'); }
+      else setNotice('Invalid plan link. Showing the starter layout.');
+    }
+    loadShared();
+    window.addEventListener('hashchange', loadShared);
+    return () => window.removeEventListener('hashchange', loadShared);
   }, []);
   function changeSystem(system: System) {
     if (plan.system === system) return;

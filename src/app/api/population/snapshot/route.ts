@@ -18,31 +18,32 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { queryAllServers } from '@/lib/query-servers';
+import { matchesSecret } from '@/lib/session';
 import { getPopulationStoreInfo, saveSnapshot } from '@/lib/population-store';
-import { PopulationSnapshot } from '@/types/intelligence';
+import type { PopulationSnapshot } from '@/types/intelligence';
 
 async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
   // ── Auth check ──────────────────────────────────────────────────────────
   // Scheduler and manual calls must send Authorization: Bearer <CRON_SECRET>
   const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = req.headers.get('Authorization');
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+  if (!secret || !matchesSecret(req.headers.get('Authorization'), `Bearer ${secret}`)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+
   // ── Query all servers directly (no HTTP round-trip) ─────────────────────
+  const timestamp = Date.now();
   let serverStatuses: Awaited<ReturnType<typeof queryAllServers>>;
   try {
     serverStatuses = await queryAllServers();
   } catch (err) {
     console.error('[population/snapshot] queryAllServers failed:', err);
-    return NextResponse.json({ error: 'Could not query servers' }, { status: 500 });
+    return NextResponse.json({ error: 'Could not query servers' }, {
+      status: 500, headers: { 'X-Snapshot-Retryable': '1' },
+    });
   }
 
   // ── Persist one snapshot per server ─────────────────────────────────────
-  const timestamp = Date.now();
   const storeInfo = await getPopulationStoreInfo();
   const results = await Promise.allSettled(
     serverStatuses.map(async (server) => {
@@ -55,8 +56,7 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
         maxPlayers: server.maxPlayers ?? 0,
         status: server.status,
       };
-      await saveSnapshot(snapshot);
-      return server.id;
+      return await saveSnapshot(snapshot) ? server.id : null;
     }),
   );
 
@@ -68,7 +68,7 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
   }));
 
   const failed = summary.filter((item) => !item.saved && !item.skipped);
-  if (failed.length > 0) {
+  if (failed.length > 0 && failed.length === summary.length) {
     return NextResponse.json(
       {
         timestamp,

@@ -28,7 +28,7 @@ export async function GET(
 ) {
   const { serverId } = await params;
   const raw = request.nextUrl.searchParams.get('range') ?? '1d';
-  const range = (raw in RANGE_DAYS ? raw : '1d') as TimeRange;
+  const range = (Object.hasOwn(RANGE_DAYS, raw) ? raw : '1d') as TimeRange;
 
   const days = RANGE_DAYS[range];
   const since = Date.now() - days * 24 * 60 * 60 * 1000;

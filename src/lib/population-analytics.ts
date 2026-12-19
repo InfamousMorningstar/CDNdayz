@@ -8,7 +8,7 @@
  * Every function is safe to call with empty or incomplete data.
  */
 
-import {
+import type {
   ForecastPoint,
   PopulationSnapshot,
   ServerAnalytics,
@@ -66,51 +66,18 @@ function mean(values: number[]): number {
   return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 }
 
-function timeWeightedAverageInWindow(
-  snapshots: PopulationSnapshot[],
-  windowStart: number,
-  windowEnd: number,
-): number | null {
-  if (snapshots.length === 0 || windowEnd <= windowStart) return null;
-
-  let currentValue: number | null = null;
-  let currentTs = windowStart;
-  let weighted = 0;
-  let coverageMs = 0;
-
-  for (const s of snapshots) {
-    if (s.timestamp <= windowStart) {
-      currentValue = s.playerCount;
-      currentTs = windowStart;
-      continue;
-    }
-
-    if (s.timestamp >= windowEnd) break;
-
-    if (currentValue === null) {
-      currentValue = s.playerCount;
-      currentTs = s.timestamp;
-      continue;
-    }
-
-    if (s.timestamp > currentTs) {
-      const duration = s.timestamp - currentTs;
-      weighted += currentValue * duration;
-      coverageMs += duration;
-    }
-
-    currentValue = s.playerCount;
-    currentTs = s.timestamp;
+// Weight compact hourly rows by their actual observation count.
+// A missing interval contributes neither players nor time.
+function observedAverage(rows: PopulationSnapshot[], start: number, end: number) {
+  let observations = 0;
+  let total = 0;
+  for (const row of rows) {
+    if (row.timestamp < start || row.timestamp >= end) continue;
+    const weight = row.samples ?? 1;
+    observations += weight;
+    total += row.playerCount * weight;
   }
-
-  if (currentValue !== null && currentTs < windowEnd) {
-    const duration = windowEnd - currentTs;
-    weighted += currentValue * duration;
-    coverageMs += duration;
-  }
-
-  if (coverageMs <= 0) return null;
-  return Math.round(weighted / coverageMs);
+  return observations ? Math.round(total / observations) : null;
 }
 
 /**
@@ -133,14 +100,14 @@ function calcTrend(snapshots: PopulationSnapshot[]): {
   }
 
   const midTs = rangeStart + Math.floor((rangeEnd - rangeStart) / 2);
-  const firstAvg = timeWeightedAverageInWindow(online, rangeStart, midTs);
-  const secondAvg = timeWeightedAverageInWindow(online, midTs, rangeEnd);
+  const firstAvg = observedAverage(online, rangeStart, midTs);
+  const secondAvg = observedAverage(online, midTs, rangeEnd + 1);
 
   if (firstAvg === null || secondAvg === null) {
     return { direction: 'insufficient', percent: 0 };
   }
 
-  if (firstAvg === 0) return { direction: 'stable', percent: 0 };
+  if (firstAvg === 0) return { direction: secondAvg ? 'insufficient' : 'stable', percent: 0 };
 
   const pct = ((secondAvg - firstAvg) / firstAvg) * 100;
   if (pct > TREND_THRESHOLD_PERCENT) {
@@ -153,16 +120,16 @@ function calcTrend(snapshots: PopulationSnapshot[]): {
 }
 
 /**
- * Group snapshots by local hour of day, return a map of hour → average players.
+ * Group snapshots by UTC hour of day, return a map of hour → average players.
  * Hours with fewer than MIN_HOURLY_SAMPLES are excluded.
  */
 function hourlyAverages(snapshots: PopulationSnapshot[]): Map<number, number> {
   const buckets = new Map<number, number[]>();
 
   for (const s of onlineOnly(snapshots)) {
-    const h = new Date(s.timestamp).getHours();
+    const h = new Date(s.timestamp).getUTCHours();
     const bucket = buckets.get(h) ?? [];
-    bucket.push(s.playerCount);
+    for (let i = 0; i < (s.samples ?? 1); i++) bucket.push(s.playerCount);
     buckets.set(h, bucket);
   }
 
@@ -176,15 +143,15 @@ function hourlyAverages(snapshots: PopulationSnapshot[]): Map<number, number> {
 }
 
 /**
- * Group snapshots by local day-of-week, return a map of weekday → average players.
+ * Group snapshots by UTC day-of-week, return a map of weekday → average players.
  */
 function weekdayAverages(snapshots: PopulationSnapshot[]): Map<number, number> {
   const buckets = new Map<number, number[]>();
 
   for (const s of onlineOnly(snapshots)) {
-    const d = new Date(s.timestamp).getDay();
+    const d = new Date(s.timestamp).getUTCDay();
     const bucket = buckets.get(d) ?? [];
-    bucket.push(s.playerCount);
+    for (let i = 0; i < (s.samples ?? 1); i++) bucket.push(s.playerCount);
     buckets.set(d, bucket);
   }
 
@@ -201,9 +168,9 @@ function weekdayTrafficPoints(snapshots: PopulationSnapshot[]): WeekdayTrafficPo
   const buckets = new Map<number, number[]>();
 
   for (const s of onlineOnly(snapshots)) {
-    const d = new Date(s.timestamp).getDay();
+    const d = new Date(s.timestamp).getUTCDay();
     const bucket = buckets.get(d) ?? [];
-    bucket.push(s.playerCount);
+    for (let i = 0; i < (s.samples ?? 1); i++) bucket.push(s.playerCount);
     buckets.set(d, bucket);
   }
 
@@ -292,7 +259,7 @@ function buildNextBestWindow(hourly: Map<number, number>): string | null {
   if (hourly.size < MIN_RELIABLE_HOUR_BUCKETS) return null;
 
   const now = new Date();
-  const currentHour = now.getHours();
+  const currentHour = now.getUTCHours();
   const candidates = Array.from({ length: 24 }, (_, i) => (currentHour + i) % 24)
     .map((hour) => ({ hour, avg: hourly.get(hour) }))
     .filter((x): x is { hour: number; avg: number } => typeof x.avg === 'number');
@@ -341,16 +308,18 @@ function buildActivityHeatmap(snapshots: PopulationSnapshot[]): ActivityHeatmapD
 
   for (const s of online) {
     const date = new Date(s.timestamp);
-    const day = date.getDay();    // 0 = Sunday, 6 = Saturday
-    const hour = date.getHours(); // 0–23
+    const day = date.getUTCDay();    // 0 = Sunday, 6 = Saturday
+    const hour = date.getUTCHours(); // 0–23
     const key = `${day}:${hour}`;
 
     if (!buckets.has(key)) {
       buckets.set(key, { players: [], maxPlayers: [] });
     }
     const bucket = buckets.get(key)!;
-    bucket.players.push(s.playerCount);
-    bucket.maxPlayers.push(s.maxPlayers);
+    for (let i = 0; i < (s.samples ?? 1); i++) {
+      bucket.players.push(s.playerCount);
+      bucket.maxPlayers.push(s.maxPlayers);
+    }
   }
 
   // Compute cells and track occupancy percentages
@@ -371,7 +340,7 @@ function buildActivityHeatmap(snapshots: PopulationSnapshot[]): ActivityHeatmapD
 
         // Compute occupancy % using average maxPlayers for this cell
         const avgMaxPlayers = mean(bucket.maxPlayers);
-        if (avgMaxPlayers > 0) {
+        if (avgMaxPlayers > 0 && !bucket.maxPlayers.includes(0)) {
           avgOccupancyPercent = Math.round(
             ((avgPlayers / avgMaxPlayers) * 100),
           );
@@ -396,7 +365,7 @@ function buildActivityHeatmap(snapshots: PopulationSnapshot[]): ActivityHeatmapD
 
   // We consider a heatmap reliable if we have enough non-empty cells
   // (at least 10% coverage across 168 possible cells)
-  const cellsCovered = cells.filter((c) => c.sampleCount > 0).length;
+  const cellsCovered = cells.filter((c) => c.avgPlayers !== null).length;
   const hasEnoughData = cellsCovered >= 17; // ~10% of 168 cells
 
   return {
@@ -411,7 +380,7 @@ function buildAnomalySummary(snapshots: PopulationSnapshot[], hourly: Map<number
   const latest = [...snapshots].reverse().find((s) => s.status === 'online');
   if (!latest) return null;
 
-  const h = new Date(latest.timestamp).getHours();
+  const h = new Date(latest.timestamp).getUTCHours();
   const baseline = hourly.get(h);
   if (!baseline || baseline <= 0) return null;
 
@@ -432,12 +401,12 @@ function buildForecast(
   hourly: Map<number, number>,
 ): { forecast: ForecastPoint[]; confidence: 'low' | 'medium' | 'high' } {
   // Strictly data-derived: each next-hour value is the historical average
-  // for that local hour when enough samples exist.
+  // for that UTC hour when enough samples exist.
   const now = new Date();
   const points: ForecastPoint[] = [];
 
   for (let i = 1; i <= FORECAST_HOURS; i++) {
-    const hour = (now.getHours() + i) % 24;
+    const hour = (now.getUTCHours() + i) % 24;
     const baseline = hourly.get(hour);
     if (typeof baseline !== 'number') continue;
 
@@ -476,19 +445,11 @@ export function computeAnalytics(
   const online = onlineOnly(sorted);
 
   const hasEnoughData = online.length >= MIN_DATA_POINTS;
-  const counts = online.map((s) => s.playerCount);
-  const rangeStart = online[0]?.timestamp ?? 0;
-  const rangeEnd = online[online.length - 1]?.timestamp ?? 0;
-  const avgPlayers =
-    rangeEnd > rangeStart
-      ? (timeWeightedAverageInWindow(online, rangeStart, rangeEnd) ?? mean(counts))
-      : mean(counts);
-  const peakPlayers = counts.length > 0 ? Math.max(...counts) : 0;
-  const lowestPlayers = counts.length > 0 ? Math.min(...counts) : 0;
-
-  // Timestamps for peak and quietest moments
-  const peakSnap    = online.find((s) => s.playerCount === peakPlayers) ?? null;
-  const quietSnap   = online.find((s) => s.playerCount === lowestPlayers) ?? null;
+  const avgPlayers = observedAverage(online, 0, Infinity) ?? 0;
+  const peakPlayers = online.length ? Math.max(...online.map(s => s.peak ?? s.playerCount)) : 0;
+  const lowestPlayers = online.length ? Math.min(...online.map(s => s.low ?? s.playerCount)) : 0;
+  const peakSnap = online.find(s => (s.peak ?? s.playerCount) === peakPlayers);
+  const quietSnap = online.find(s => (s.low ?? s.playerCount) === lowestPlayers);
 
   const { direction, percent } = calcTrend(sorted);
 
@@ -517,6 +478,9 @@ export function computeAnalytics(
 
   const { forecast, confidence } = buildForecast(sorted, hourly);
   const reliabilityScore = buildReliabilityScore(sorted);
+  const observations = online.reduce((n, row) => n + (row.samples ?? 1), 0);
+  const expected = { '6h': 72, '1d': 288, '7d': 2016, '30d': 8640, '90d': 25920, '6m': 52416, '1y': 105120 };
+  const coverage = Math.min(100, Math.round(100 * observations / expected[timeRange]));
   const anomalySummary = buildAnomalySummary(sorted, hourly);
   const nextBestWindow = buildNextBestWindow(hourly);
   const heatmapData = buildActivityHeatmap(sorted);
@@ -541,7 +505,8 @@ export function computeAnalytics(
     busiestDayOfWeek,
     quietestDayOfWeek,
     hasEnoughData,
-    dataPointCount: online.length,
+    dataPointCount: observations,
+    coverage,
     insightSummary: buildInsightSummary(
       hasEnoughData,
       direction,

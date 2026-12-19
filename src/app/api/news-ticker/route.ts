@@ -17,15 +17,11 @@ type NewsItem = {
 
 async function readNews() {
     // Use Vercel KV in production
-    if (process.env.KV_URL) {
-        try {
-            const { kv } = await import('@vercel/kv');
-            const data = await kv.get(NEWS_KEY);
-            return data || [];
-        } catch (error) {
-            console.error('Error reading from Vercel KV:', error);
-            // Fallback to file system
-        }
+    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+        // Let a failed read throw. Serving the bundled file instead would show
+        // old data, and the editor could then save it over the real data.
+        const { kv } = await import('@vercel/kv');
+        return (await kv.get(NEWS_KEY)) || [];
     }
 
     // Fallback to local file system (development)
@@ -38,16 +34,16 @@ async function readNews() {
     }
 }
 
-async function writeNews(data: any) {
+async function writeNews(data: NewsItem[]) {
     // Use Vercel KV in production
-    if (process.env.KV_URL) {
+    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
         try {
             const { kv } = await import('@vercel/kv');
             await kv.set(NEWS_KEY, data);
             return true;
         } catch (error) {
             console.error('Error writing to Vercel KV:', error);
-            // Fallback to file system
+            return false;
         }
     }
 
@@ -84,17 +80,20 @@ function normalizeNewsItems(items: unknown[]): NewsItem[] {
         .filter((item) => item.message.length > 0);
 }
 
-export async function GET() {
+export async function GET(request: Request) {
     try {
+        // Vercel's CDN ignores no-store on the request, so the admin editor adds
+        // ?fresh=... to skip the cached copy. Visitors see a save within two minutes.
+        const fresh = new URL(request.url).searchParams.has('fresh');
         const news = await readNews();
         return NextResponse.json(news, {
-            headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
+            headers: { 'Cache-Control': fresh ? 'private, no-store' : 'public, s-maxage=60, stale-while-revalidate=60' },
         });
     } catch (error) {
         console.error('Error fetching news ticker:', error);
         return NextResponse.json(
             { error: 'Failed to fetch news ticker' },
-            { status: 500 }
+            { status: 500, headers: { 'Cache-Control': 'no-store' } }
         );
     }
 }
@@ -109,7 +108,7 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        const newsData = await request.json();
+        const newsData = await request.json().catch(() => null);
 
         // Validate news data is an array
         if (!Array.isArray(newsData)) {
@@ -117,6 +116,14 @@ export async function PUT(request: NextRequest) {
                 { error: 'News data must be an array' },
                 { status: 400 }
             );
+        }
+
+        if (newsData.length > 50 || newsData.some(item =>
+            !item || typeof item !== 'object' || Array.isArray(item) ||
+            typeof item.message !== 'string' || item.message.length > 500 ||
+            [item.id, item.type, item.date, item.publishedAt].some(value => typeof value === 'string' && value.length > 128)
+        )) {
+            return NextResponse.json({ error: 'Invalid or oversized news items' }, { status: 400 });
         }
 
         const normalizedNews = normalizeNewsItems(newsData);

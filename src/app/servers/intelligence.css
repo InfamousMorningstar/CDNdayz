@@ -1,0 +1,64 @@
+.si {
+  color: var(--v2-ink);
+  font-variant-numeric: tabular-nums;
+  scroll-margin-top: 98px;
+  --si-pad: clamp(16px, 2.7vw, 34px);
+}
+.si h2 { font-size: clamp(28px, 3.5vw, 44px); letter-spacing: -.055em; font-weight: 650; line-height: 1.1; margin: 1em 0 .65em; }
+.si h3 { font-size: 21px; font-weight: 620; letter-spacing: -.035em; }
+.si h4 { font-size: 15px; font-weight: 600; }
+.si small, .si dt, .si p, .si-flow { color: var(--v2-muted); font-size: 14px; }
+.si small { font-size: 13px; }
+.si p { margin: 6px 0 14px; line-height: 1.55; }
+.si p button { text-decoration: underline; }
+.si .si-empty { padding: 80px 0; text-align: center; }
+.si-row, .si-source { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.si-source { gap: 7px; }
+.si-tools { margin-bottom: 18px; }
+.si-tools label { position: relative; min-width: 235px; }
+.si-tools svg { position: absolute; right: 14px; top: 15px; pointer-events: none; }
+.si-tools select, .si-tools [role=group] { border-radius: 14px; border: 1px solid var(--v2-line); background: var(--v2-surface); }
+.si-tools select { appearance: none; width: 100%; padding: 0 44px 0 16px; height: 46px; font-size: 16px; font-weight: 550; cursor: pointer; }
+.si-tools [role=group] { padding: 4px; display: flex; }
+.si button { cursor: pointer; }
+.si-tools button { flex: 1; min-width: 50px; min-height: 36px; font-size: 13px; font-weight: 600; color: var(--v2-muted); border-radius: 10px; }
+.si button:hover { background: var(--v2-subtle); color: var(--v2-ink); }
+.si-tools button[aria-pressed=true] { background: var(--v2-ink); color: var(--v2-base); }
+.si-card, .si-lower section, .si-tooltip { background: var(--v2-surface); border: 1px solid var(--v2-line); padding: var(--si-pad); border-radius: 24px; min-width: 0; }
+.si-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 26px 0 8px; }
+.si-stats dd { font-weight: 570; font-size: clamp(32px, 4vw, 49px); letter-spacing: -.055em; line-height: 1.2; }
+.si-stats small { font-weight: 450; font-size: .45em; letter-spacing: -.04em; }
+.si-chart { height: clamp(200px, 22vw, 290px); margin: 0 0 14px; }
+.si-tooltip { display: grid; gap: 2px; padding: 10px 14px; border-radius: 14px; box-shadow: 0 4px 22px #0001; }
+.si-caption { gap: 4px; }
+.si-flow { border-top: 1px solid var(--v2-line); padding-top: 19px; margin-top: 22px; gap: 10px 25px; }
+.si-flow div:first-child { margin-right: auto; }
+.si-flow strong { font-size: 24px; letter-spacing: -.045em; font-weight: 600; }
+.si-accent, .si .si-line[aria-pressed=true] { color: var(--v2-online); }
+.si-lower { display: grid; margin-top: 18px; gap: 18px; }
+.si-split { grid-template-columns: 1fr 1fr; }
+.si-line { width: 100%; display: grid; grid-template-columns: 1fr 16% 14% 14%; align-items: center; text-align: right; font-size: 14px; padding: 12px 6px; border-bottom: 1px solid var(--v2-line); }
+.si-line span:first-child { display: flex; gap: 4px; align-items: center; text-align: left; font-weight: 550; }
+.si-line svg { opacity: .55; }
+.si-compare div.si-line { color: var(--v2-muted); font-size: 12px; }
+.si-line:last-child { border: 0; }
+.si-grid { display: grid; grid-template-columns: 28px repeat(24, 1fr); gap: clamp(2px, .3vw, 4px); margin: 22px 0 12px; }
+.si-day { display: contents; }
+.si-grid small { font-size: 11px; line-height: 22px; }
+.si-day span { border-radius: 3px; }
+.si-day span:hover { outline: 1px solid var(--v2-ink); }
+.si-patterns h3:not(:first-child) { margin-top: 36px; }
+.si-outlook { display: flex; justify-content: space-between; padding: 12px 0; }
+.si-outlook strong { display: block; font-size: 21px; font-weight: 550; }
+@media (max-width: 940px) { .si-split { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  .si-tools label, .si-tools [role=group], .si-flow div:first-child { width: 100%; }
+  .si-tools button { min-width: 0; }
+  .si-flow { justify-content: flex-start; }
+  .si-line { padding: 12px 0; font-size: 13px; }
+  .si-line svg { display: none; }
+  .si-stats { grid-template-columns: 1fr 1fr; margin: 18px 0 8px; }
+  .si small { font-size: 12px; }
+  .si-grid small { font-size: 10px; }
+  .si-stats small { font-size: 16px; }
+}

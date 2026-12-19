@@ -7,32 +7,23 @@ import { Footer } from '@/components/layout/Footer'
 import { EasterEggs } from '@/components/layout/EasterEggs'
 import { ThemeProvider } from '@/components/layout/ThemeProvider'
 import { Analytics } from "@vercel/analytics/react"
+import { DISCORD_INVITE_URL } from '@/lib/links'
 
+// Each page sets its own `alternates.canonical`; a canonical here would be
+// inherited by every route and fold them all into the homepage.
+// Icons and the share image come from app/icon.png, app/apple-icon.png and
+// app/opengraph-image.tsx.
 export const metadata: Metadata = {
-  title: 'CDN DayZ | Community Servers',
+  title: {
+    default: 'CDN DayZ | Community Servers',
+    template: '%s | CDN DayZ',
+  },
   description: 'Find a CDN DayZ server, check live player counts, and get ready to play.',
-  metadataBase: new URL('https://cdndayz.com'),
-  alternates: {
-    canonical: '/',
-  },
-  icons: {
-    icon: '/Logo/Logo.png',
-    shortcut: '/Logo/Logo.png',
-    apple: '/Logo/Logo.png',
-  },
+  metadataBase: new URL('https://www.cdndayz.com'),
   openGraph: {
     title: 'CDN - Premium DayZ PvE Network',
     description: 'Track every CDN server, required mods, wipe schedules, and live population intelligence from one place.',
-    url: 'https://cdndayz.com',
-    siteName: 'CDN',
-    images: [
-      {
-        url: '/Logo/Logo.png',
-        width: 512,
-        height: 512,
-        alt: 'CDN DayZ Network logo',
-      },
-    ],
+    siteName: 'CDN DayZ',
     locale: 'en_US',
     type: 'website',
   },
@@ -40,8 +31,28 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'CDN - Premium DayZ PvE Network',
     description: 'Track every CDN server, required mods, wipe schedules, and live population intelligence from one place.',
-    images: ['/Logo/Logo.png'],
   },
+}
+
+const siteJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': 'https://www.cdndayz.com/#org',
+      name: 'CDN DayZ',
+      url: 'https://www.cdndayz.com',
+      logo: 'https://www.cdndayz.com/Logo/Logo.png',
+      sameAs: [DISCORD_INVITE_URL],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': 'https://www.cdndayz.com/#website',
+      name: 'CDN DayZ',
+      url: 'https://www.cdndayz.com',
+      publisher: { '@id': 'https://www.cdndayz.com/#org' },
+    },
+  ],
 }
 
 export default function RootLayout({
@@ -57,6 +68,10 @@ export default function RootLayout({
       >
         {/* Anti-flash: run before React hydrates */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('cdn-theme');if(t==='light'){document.documentElement.classList.remove('dark');}else if(!t&&!window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.classList.remove('dark');}}catch(e){}})();` }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd).replace(/</g, '\\u003c') }}
+        />
         <ThemeProvider>
           <a
             href="#main-content"

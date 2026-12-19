@@ -1,5 +1,4 @@
-import { fetchExampleNews } from "@/lib/news"; // Renamed this so we start fresh with a good function name in next step
-import { DayZNewsItem } from "@/types/news";
+import type { DayZNewsItem } from "@/types/news";
 import * as cheerio from 'cheerio';
 
 const STEAM_APP_ID = '221100';
@@ -23,20 +22,26 @@ export async function getOfficialDayZNews(): Promise<DayZNewsItem[]> {
   try {
     // Steam News API (GET)
     // https://developer.valvesoftware.com/wiki/Steam_Web_API#GetNewsForApp_.28v0002.29
-    const url = `http://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/?appid=${STEAM_APP_ID}&count=5&maxlength=300&format=json`;
+    const url = `https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/?appid=${STEAM_APP_ID}&count=5&maxlength=300&format=json`;
     
     // Validating with DayZ website is tricky without an API, so we stick to Steam as primary source for reliability.
     // We define revalidation here for ISR
-    const res = await fetch(url, { next: { revalidate: 1800 } }); // 30 minutes
+    const res = await fetch(url, { next: { revalidate: 1800 }, signal: AbortSignal.timeout(5000) }); // 30 minutes
 
     if (!res.ok) {
         throw new Error(`Failed to fetch news: ${res.status} ${res.statusText}`);
     }
 
     const data = await res.json();
-    const items = data?.appnews?.newsitems || [];
+    const items: { gid: string; title: string; url: string; date: number; contents?: string }[] = data?.appnews?.newsitems || [];
 
-    const news: DayZNewsItem[] = items.map((item: any) => {
+    const news: DayZNewsItem[] = items.filter(item => {
+        try {
+            return typeof item?.url === 'string' && new URL(item.url).protocol === 'https:';
+        } catch {
+            return false;
+        }
+    }).map(item => {
         const titleLower = item.title.toLowerCase();
         let category: DayZNewsItem['category'] = 'other';
         

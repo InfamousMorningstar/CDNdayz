@@ -14,6 +14,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>('dark');
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after hydration
     setTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
   }, []);
 

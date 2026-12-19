@@ -1,76 +1,34 @@
-# CDN Admin Panel Setup Guide
+# CDN admin panel setup
 
-## Overview
-The admin panel allows you to manage HQ Feed messages without directly editing JSON files. You can add, edit, and delete news items through a simple web interface.
+Use `/admin` to publish HQ Feed announcements and edit the wipe schedule.
 
-## Setup Steps
+## Configure the server
 
-### 1. Add Environment Variables
-Edit `.env.local` in your project root with:
+Set these server-only variables in Vercel for the target environment. For local development, use `.env.local`. Keep secrets out of source control and never use a `NEXT_PUBLIC_` prefix.
 
-```
-ADMIN_PASSWORD=your_secure_admin_password_here
-GITHUB_TOKEN=your_github_personal_access_token_here
-```
+| Variable | Purpose |
+| --- | --- |
+| `ADMIN_PASSWORD` | Strong, unique password for signing in at `/admin` |
+| `CDN_SESSION_SECRET` | Independent random JWT signing secret of at least 32 characters |
+| `KV_REST_API_URL` | REST endpoint of the project's Upstash Redis database |
+| `KV_REST_API_TOKEN` | Read/write REST token for that database, with Lua support |
 
-### 2. Create GitHub Personal Access Token
-1. Go to https://github.com/settings/tokens
-2. Click "Generate new token (classic)"
-3. Set Token name: `cdn-dayz-admin` or similar
-4. Select scopes: Check only **`gist`**
-5. Generate and copy the token
-6. Paste it in `.env.local` as `GITHUB_TOKEN`
+Generate a signing secret locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Store it securely. Restart the development server or redeploy the target environment after changing configuration.
 
-### 3. Access the Admin Panel
-- Navigate to `http://localhost:3000/admin` (or your production URL + `/admin`)
-- Enter your admin password set in `.env.local`
-- You'll see the news editor dashboard
+The admin routes use `@vercel/kv` to store announcements in `cdn:news-feed` and wipe dates in `cdn:wipe-dates`. With no REST credentials, local development uses `src/data/news-feed.json` and `src/data/wipe-dates.json`, and login limits apply only to the running process. Configure both REST variables in production for persistent storage and shared limits.
 
-## Features
+## Sign in and publish
 
-### Add News Items
-- **Message**: The announcement text
-- **Type**: Choose from Info, Alert, Event, or Update (determines icon color)
-- **Date**: Optional date/time label (e.g., "Today", "Sat, 8PM", "Wed 4AM")
-- Click "Add News Item" to push the update to GitHub Gist
+1. Open `/admin` over HTTPS in production, or `http://localhost:3000/admin` locally. Enter the admin password.
+2. Choose **Announcements** or **Wipe dates**. Keep the feed to 50 items, messages to 500 characters and wipe notes to 2,000 characters. The wipe window must end today or later in UTC.
+3. Save the changes. The admin page always shows the saved values. Visitors see them within about two minutes.
+4. Sign out when finished to remove the token from the tab's session storage.
 
-### Delete News Items
-- Click the trash icon on any news item to remove it
-- Changes are saved immediately to the Gist
+## Authentication and troubleshooting
 
-### Live Updates
-- The HQ Feed ticker on the homepage refreshes every 60 seconds
-- Changes appear within 1 minute on the public site
+`POST /api/admin/auth` returns a signed HS256 JWT valid for one hour. The editor sends `Authorization: Bearer <token>` on PUT requests. Both routes verify the signature, expiration, issuer (`cdn-dayz`), audience and subject (`admin`). Rotating `CDN_SESSION_SECRET` invalidates existing tokens.
 
-## Security Notes
-
-⚠️ **Important for Production:**
-- In production, use a strong admin password (20+ characters recommended)
-- Consider implementing additional layers:
-  - IP whitelist
-  - Rate limiting
-  - Two-factor authentication
-  - Proper JWT token validation with expiration
-
-The current implementation uses basic bearer token authentication. For enterprise use, upgrade to proper session management or OAuth.
-
-## Environment Variables Reference
-
-| Variable | Purpose | Example |
-|----------|---------|---------|
-| `ADMIN_PASSWORD` | Login password for admin panel | `MySecurePass123!` |
-| `GITHUB_TOKEN` | GitHub token for Gist updates | `ghp_xxxxxxxxxxxx` |
-
-## Troubleshooting
-
-**"GitHub token not configured"**: 
-- Make sure you added `GITHUB_TOKEN` to `.env.local`
-- Restart the dev server or redeploy after adding env vars
-
-**"Failed to update news ticker"**:
-- Check that your GitHub token has `gist` scope
-- Verify the Gist ID is correct (should be in `/api/news-ticker` route)
-
-**"Invalid password"**:
-- Double-check the `ADMIN_PASSWORD` in `.env.local`
-- Make sure there are no extra spaces or quotes
+- **Admin not configured** means the password is missing or the signing secret is missing or too short.
+- **401** at login means the password was incorrect. For a rejected save, sign in again to obtain a fresh token.
+- **429** follows five failed logins from one IP within 15 minutes. Wait for the interval in the `Retry-After` header. Ensure the trusted proxy sets the first `X-Forwarded-For` address or `X-Real-IP`.
+- **503 at login or failed saves** can indicate a Redis problem. Check the REST URL, write permissions, Lua support and deployment environment.

@@ -128,7 +128,7 @@ export default function MapsWiki() {
       <DepthScene className="atlas-hero">
         <div className="atlas-backplate" aria-hidden="true">
           <div className="atlas-scenery">
-            <Image src={illustration} alt="" fill unoptimized loading="eager" fetchPriority="high" />
+            <Image src={illustration} alt="" fill sizes="100vw" loading="eager" fetchPriority="high" />
           </div>
         </div>
         <div className="v2-shell atlas-hero-inner">
@@ -150,7 +150,7 @@ export default function MapsWiki() {
       <div className="v2-shell atlas-selector" role="group" aria-label="Select a map">
         {MAPS.map((entry) => (
           <button key={entry.id} type="button" onClick={() => setActive(entry.id)} aria-pressed={active === entry.id} aria-controls="map-walkthroughs">
-            <Image src={'/Images/maps/' + entry.id + '-thumb.webp'} alt="" fill unoptimized />
+            <Image src={'/Images/maps/' + entry.id + '-thumb.webp'} alt="" fill sizes="(max-width: 1040px) 33vw, 160px" />
             <span>{entry.serverMap ?? entry.name}</span>
             {entry.id === active && <Check size={15} aria-hidden="true" />}
           </button>
@@ -167,7 +167,7 @@ export default function MapsWiki() {
         }}
       >
         <div className="atlas-viewer-image">
-          <Image src={illustration} alt={map.illustrationAlt} fill unoptimized />
+          <Image src={illustration} alt={map.illustrationAlt} fill sizes="100vw" />
         </div>
         <div className="atlas-viewer-controls">
           <button type="button" aria-label="Previous map" onClick={() => changeIllustration(-1)}><ChevronLeft /></button>

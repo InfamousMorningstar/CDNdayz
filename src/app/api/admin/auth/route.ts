@@ -1,5 +1,42 @@
-import { issueAdminSession } from '@/lib/session';
+import { issueAdminSession, matchesSecret } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
+
+const MAX_FAILURES = 5;
+const WINDOW_SECONDS = 15 * 60;
+const attempts = new Map<string, { count: number; until: number }>();
+
+// Check and record the attempt atomically, including under concurrent logins.
+const LOGIN_ATTEMPT = `
+if tonumber(redis.call('GET', KEYS[1]) or '0') >= tonumber(ARGV[1]) then
+  return math.max(1, redis.call('TTL', KEYS[1]))
+end
+if ARGV[3] == '1' then
+  redis.call('DEL', KEYS[1])
+elseif redis.call('INCR', KEYS[1]) == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[2])
+end
+return 0
+`;
+
+async function retryAfter(ip: string, valid: boolean): Promise<number> {
+    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+        const { kv } = await import('@vercel/kv');
+        return kv.eval<number[], number>(LOGIN_ATTEMPT, [`cdn:admin:login:${ip}`],
+            [MAX_FAILURES, WINDOW_SECONDS, valid ? 1 : 0]);
+    }
+
+    const now = Date.now();
+    // Fixed windows expire in insertion order.
+    for (const [key, entry] of attempts) {
+        if (entry.until > now) break;
+        attempts.delete(key);
+    }
+    const entry = attempts.get(ip) ?? { count: 0, until: now + WINDOW_SECONDS * 1000 };
+    if (entry.count >= MAX_FAILURES) return Math.ceil((entry.until - now) / 1000);
+    if (valid) attempts.delete(ip);
+    else attempts.set(ip, { ...entry, count: entry.count + 1 });
+    return 0;
+}
 
 export async function POST(request: NextRequest) {
     try {
@@ -15,7 +52,20 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (password !== adminPassword) {
+        const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim()
+            || request.headers.get('x-real-ip')?.trim() || 'unknown';
+        const valid = matchesSecret(password, adminPassword);
+        const wait = await retryAfter(ip, valid).catch(() => null);
+        if (wait === null) {
+            return NextResponse.json({ error: 'Login unavailable' }, { status: 503 });
+        }
+        if (wait > 0) {
+            return NextResponse.json(
+                { error: 'Too many login attempts' },
+                { status: 429, headers: { 'Retry-After': String(wait) } }
+            );
+        }
+        if (!valid) {
             return NextResponse.json(
                 { error: 'Invalid password' },
                 { status: 401 }
@@ -25,7 +75,7 @@ export async function POST(request: NextRequest) {
         const token = await issueAdminSession();
 
         return NextResponse.json({ token }, { status: 200 });
-    } catch (error) {
+    } catch {
         return NextResponse.json(
             { error: 'Authentication failed' },
             { status: 400 }

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Compass, Map, Puzzle, Wrench } from 'lucide-react';
@@ -7,6 +8,10 @@ import { NewsTicker } from '@/components/news/NewsTicker';
 import { OfficialDayZNewsClient } from '@/components/news/OfficialDayZNewsClient';
 import { DiscordLink } from '@/components/ui/DiscordLink';
 import { DISCORD_INVITE_URL } from '@/lib/links';
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
 
 const resources = [
   { title: 'New player guide', text: 'Get set up, make your first trade, and find a place to build.', href: '/new-player', icon: Compass },
@@ -49,7 +54,7 @@ export default function Home() {
         <div className="terrain-grid">
           {terrains.map(({ map, description, image }) => (
             <Link key={map} href={{ pathname: '/servers', query: { map }, hash: 'server-directory' }} className="terrain-tile">
-              <Image src={image} alt="" fill sizes="(max-width: 620px) 92vw, (max-width: 1000px) 33vw, 393px" unoptimized />
+              <Image src={image} alt="" fill sizes="(max-width: 620px) 92vw, (max-width: 1000px) 33vw, 393px" />
               <div><h3>{map}</h3><p>{description}</p></div>
               <ArrowUpRight size={20} aria-hidden="true" />
             </Link>

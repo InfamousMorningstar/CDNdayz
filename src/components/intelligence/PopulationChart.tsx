@@ -1,356 +1,93 @@
 "use client";
 
-/**
- * PopulationChart.tsx
- *
- * Business-intelligence style population chart.
- *
- * Uses bucketed time windows, trend modeling, baseline references, and
- * variance bands to produce a more decision-friendly view than a raw line.
- */
-
 import { useMemo } from 'react';
-import { PopulationSnapshot, TimeRange } from '@/types/intelligence';
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Area,
-  Line,
-  ReferenceLine,
-} from 'recharts';
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { TIME_RANGE_OPTIONS, type ServerAnalytics, type TimeRange } from '@/types/intelligence';
 
-interface PopulationChartProps {
-  snapshots: PopulationSnapshot[];
-  timeRange: TimeRange;
-  fallbackSummary?: string;
-}
-
-const RANGE_DAYS: Record<TimeRange, number> = {
-  '6h': 0.25,
-  '1d': 1,
-  '7d': 7,
-  '30d': 30,
-  '90d': 90,
-  '6m': 182,
-  '1y': 365,
+const minutes: Record<TimeRange, number> = {
+  '6h': 5, '1d': 15, '7d': 60, '30d': 360, '90d': 1440, '6m': 2880, '1y': 4320,
 };
 
-const MIN_VISUAL_POINTS = 4;
-
-type ChartRow = {
-  ts: number;
-  actual: number | null;
-  trend: number | null;
-  lower: number | null;
-  band: number | null;
-  sampleCount: number;
-  coveragePct: number;
+const spoken: Record<TimeRange, string> = {
+  '6h': '6 hours', '1d': '24 hours', '7d': '7 days', '30d': '30 days', '90d': '90 days', '6m': '6 months', '1y': 'year',
 };
 
-type BucketSample = {
-  ts: number;
-  players: number;
-};
-
-function formatDateLabel(ts: number, totalDays: number): string {
-  const d = new Date(ts);
-  if (totalDays <= 2) {
-    return d.toLocaleString(undefined, { weekday: 'short', hour: 'numeric' });
-  }
-  if (totalDays <= 14) {
-    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
-  }
-  if (totalDays <= 90) {
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  }
-  return d.toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
-}
-
-function bucketMsForRange(range: TimeRange): number {
-  if (range === '6h') return 30 * 60 * 1000; // 30m
-  if (range === '1d') return 60 * 60 * 1000; // 1h
-  if (range === '7d') return 6 * 60 * 60 * 1000; // 6h
-  if (range === '30d') return 12 * 60 * 60 * 1000; // 12h
-  if (range === '90d') return 24 * 60 * 60 * 1000; // 1d
-  if (range === '6m') return 2 * 24 * 60 * 60 * 1000; // 2d
-  return 7 * 24 * 60 * 60 * 1000; // 1w
-}
-
-function niceMax(value: number): number {
-  if (value <= 10) return 10;
-  if (value <= 20) return 20;
-  if (value <= 50) return Math.ceil(value / 5) * 5;
-  return Math.ceil(value / 10) * 10;
-}
-
-function stddev(values: number[]): number {
-  if (values.length <= 1) return 0;
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const variance = values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length;
-  return Math.sqrt(variance);
-}
-
-function timeWeightedBucketAverage(
-  samples: BucketSample[],
-  bucketStart: number,
-  bucketEnd: number,
-): { value: number | null; coverageMs: number } {
-  if (samples.length === 0 || bucketEnd <= bucketStart) {
-    return { value: null, coverageMs: 0 };
-  }
-
-  let weighted = 0;
-  let coverageMs = 0;
-
-  for (let i = 0; i < samples.length; i++) {
-    const current = samples[i];
-    const nextTs = i + 1 < samples.length ? samples[i + 1].ts : bucketEnd;
-    const segStart = Math.max(current.ts, bucketStart);
-    const segEnd = Math.min(nextTs, bucketEnd);
-
-    if (segEnd <= segStart) continue;
-
-    const duration = segEnd - segStart;
-    weighted += current.players * duration;
-    coverageMs += duration;
-  }
-
-  if (coverageMs <= 0) {
-    return { value: null, coverageMs: 0 };
-  }
-
-  return {
-    value: Math.round(weighted / coverageMs),
-    coverageMs,
-  };
-}
-
-export function PopulationChart({ snapshots, timeRange, fallbackSummary }: PopulationChartProps) {
-  const totalDays = RANGE_DAYS[timeRange];
-
-  const { rows, benchmark, capacityLine, yMax } = useMemo(() => {
-    const rangeEnd = Date.now();
-    const rangeStart = rangeEnd - totalDays * 24 * 60 * 60 * 1000;
-    const bucketMs = bucketMsForRange(timeRange);
-    const bucketCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / bucketMs));
-
-    const buckets: BucketSample[][] = Array.from({ length: bucketCount }, () => []);
-    let maxPlayersSeen = 0;
-    let maxCapacitySeen = 0;
-
-    for (const s of snapshots) {
-      if (s.timestamp < rangeStart || s.timestamp > rangeEnd) continue;
-      const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((s.timestamp - rangeStart) / bucketMs)));
-      buckets[idx].push({ ts: s.timestamp, players: s.playerCount });
-      maxPlayersSeen = Math.max(maxPlayersSeen, s.playerCount);
-      maxCapacitySeen = Math.max(maxCapacitySeen, s.maxPlayers);
+export function PopulationChart({ analytics, end }: { analytics: ServerAnalytics; end: number }) {
+  const { snapshots, timeRange, avgPlayers } = analytics;
+  const rows = useMemo(() => {
+    const width = minutes[timeRange] * 60_000;
+    const days = TIME_RANGE_OPTIONS.find(item => item.value === timeRange)!.days;
+    // Buckets of 6 hours or more start at local midnight so a bar labelled
+    // "Dec 17" covers Dec 17 in the viewer's time zone, matching the labels.
+    let start = Math.floor((end - days * 86_400_000) / width) * width;
+    if (width >= 6 * 3_600_000) {
+      const midnight = new Date(end - days * 86_400_000);
+      midnight.setHours(0, 0, 0, 0);
+      start = midnight.getTime();
     }
+    const buckets = Array.from({ length: Math.floor((end - start) / width) + 1 }, (_, i) =>
+      ({ ts: start + i * width, total: 0, count: 0, peak: 0 }));
+    for (const point of snapshots) {
+      const bucket = buckets[Math.floor((point.timestamp - start) / width)];
+      if (!bucket) continue;
+      const n = point.samples ?? 1;
+      bucket.total += point.playerCount * n;
+      bucket.count += n;
+      bucket.peak = Math.max(bucket.peak, point.peak ?? point.playerCount);
+    }
+    return buckets.map(({ ts, total, count, peak }) => ({
+      ts, players: count ? Math.round(total / count) : null, peak, count,
+    }));
+  }, [snapshots, timeRange, end]);
 
-    const actualSeriesWithCoverage = buckets.map((samples, i) => {
-      const bucketStart = rangeStart + i * bucketMs;
-      const bucketEnd = Math.min(rangeEnd, bucketStart + bucketMs);
-      const { value, coverageMs } = timeWeightedBucketAverage(samples, bucketStart, bucketEnd);
-      return {
-        actual: value,
-        coveragePct: Math.max(0, Math.min(100, Math.round((coverageMs / Math.max(1, bucketMs)) * 100))),
-      };
-    });
-
-    const actualSeries = actualSeriesWithCoverage.map((x) => x.actual);
-
-    const nonNullActual = actualSeries.filter((v): v is number => v !== null);
-    const volatility = stddev(nonNullActual.filter((v) => v > 0));
-    const benchmark = nonNullActual.length > 0
-      ? Math.round(nonNullActual.reduce((a, b) => a + b, 0) / nonNullActual.length)
-      : 0;
-
-    const rolling = actualSeries.map((_, i) => {
-      const from = Math.max(0, i - 2);
-      const slice = actualSeries.slice(from, i + 1).filter((v): v is number => v !== null);
-      if (slice.length === 0) return null;
-      return Math.round(slice.reduce((a, b) => a + b, 0) / slice.length);
-    });
-
-    const rows: ChartRow[] = actualSeries.map((actual, i) => {
-      const trend = rolling[i];
-      const lowerValue = trend === null ? null : Math.max(0, Math.round(trend - volatility));
-      const upper = trend === null || lowerValue === null
-        ? null
-        : Math.max(lowerValue, Math.round(trend + volatility));
-      const ts = rangeStart + i * bucketMs;
-      return {
-        ts,
-        actual,
-        trend,
-        lower: lowerValue,
-        band: upper === null || lowerValue === null ? null : upper - lowerValue,
-        sampleCount: buckets[i].length,
-        coveragePct: actualSeriesWithCoverage[i].coveragePct,
-      };
-    });
-
-    const yMax = niceMax(Math.max(maxPlayersSeen, maxCapacitySeen, benchmark, 1));
-
-    return {
-      rows,
-      benchmark,
-      capacityLine: maxCapacitySeen > 0 ? maxCapacitySeen : null,
-      yMax,
-    };
-  }, [snapshots, timeRange, totalDays]);
-
-  if (rows.length < MIN_VISUAL_POINTS || rows.every((r) => r.sampleCount === 0)) {
-    return (
-      <div className="flex items-center justify-center h-40 rounded-xl bg-white/80 dark:bg-neutral-900/60 border border-gray-200 dark:border-white/5 px-6">
-        <div className="text-center space-y-2 max-w-2xl">
-          <p className="text-sm text-gray-600 dark:text-neutral-300 leading-relaxed">
-            {fallbackSummary || 'Not enough data yet — keep checking back as more server activity is recorded.'}
-          </p>
-          <p className="text-xs text-gray-400 dark:text-neutral-500">
-            {snapshots.length === 0
-              ? 'No valid online snapshots recorded for this time window yet.'
-              : `Only ${snapshots.length} valid snapshot${snapshots.length === 1 ? '' : 's'} recorded. Keep collecting data for clearer trends.`}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
+  const short = timeRange === '6h' || timeRange === '1d';
+  const tick = new Intl.DateTimeFormat(undefined, short
+    ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
+  const ticks = timeRange === '7d'
+    ? rows.filter(row => new Date(row.ts).getHours() === 0).map(row => row.ts)
+    : undefined;
+  const stamp = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const axis = { fontSize: 11, fill: 'var(--v2-muted)' };
+  const filled = rows.filter(row => row.players !== null);
+  const label = spoken[timeRange];
+  const summary = filled.length
+    ? `Players over the last ${label}: average ${avgPlayers}, highest ${Math.max(...filled.map(row => row.peak))}, ${filled.length} of ${rows.length} periods with readings.`
+    : `No player readings in the last ${label}.`;
   return (
-    <div className="w-full">
-      <div className="mb-2 flex flex-wrap items-center gap-3 text-[11px] text-gray-400 dark:text-neutral-400">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-red-500" />
-          Observed players
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-cyan-400" />
-          Smoothed trend
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-400" />
-          Range average
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-neutral-300" />
-          Server slot cap
-        </span>
-      </div>
-
-      <div className="h-[260px] overflow-hidden rounded-lg">
+    <div className="si-chart" role="img" aria-label={summary}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart
-          data={rows}
-          margin={{ top: 8, right: 12, left: 0, bottom: 8 }}
-        >
+        <AreaChart data={rows} margin={{ top: 14, right: 10, left: -24, bottom: 0 }}>
           <defs>
-            <linearGradient id="actualFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ef4444" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="#ef4444" stopOpacity={0.03} />
-            </linearGradient>
-            <linearGradient id="bandFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.2} />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.04} />
+            <linearGradient id="si-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--v2-online)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--v2-online)" stopOpacity={0.01} />
             </linearGradient>
           </defs>
-
-          <CartesianGrid stroke="rgba(255,255,255,0.07)" strokeDasharray="3 3" />
-
-          <XAxis
-            dataKey="ts"
-            type="number"
-            domain={['dataMin', 'dataMax']}
-            tickCount={6}
-            minTickGap={28}
-            tick={{ fill: '#9ca3af', fontSize: 11 }}
-            tickFormatter={(value) => formatDateLabel(Number(value), totalDays)}
-          />
-          <YAxis
-            domain={[0, yMax]}
-            tickCount={5}
-            tick={{ fill: '#9ca3af', fontSize: 11 }}
-            width={36}
-          />
-
-          <Tooltip
-            contentStyle={{
-              background: 'rgba(10,10,10,0.94)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 10,
-              color: '#e5e7eb',
-            }}
-            formatter={(value: unknown, name: string | number | undefined) => {
-              if (value === null || typeof value === 'undefined') {
-                return ['No sample', String(name ?? '')];
-              }
-              const n = Number(value ?? 0);
-              if (name === 'actual') return [`${n} players`, 'Observed players'];
-              if (name === 'trend') return [`${n} players`, 'Smoothed trend'];
-              return [`${n} players`, name];
-            }}
-            labelFormatter={(label, payload) => {
-              const date = formatDateLabel(Number(label), totalDays);
-              const row = (payload && payload.length > 0 ? payload[0].payload : null) as ChartRow | null;
-              if (!row) return date;
-              return `${date} • ${row.sampleCount} sample${row.sampleCount === 1 ? '' : 's'} • ${row.coveragePct}% bucket coverage`;
-            }}
-          />
-
-          {/* Variance band around trend (control-band style). */}
-          <Area type="monotone" dataKey="lower" stackId="band" fill="transparent" stroke="transparent" />
-          <Area
-            type="monotone"
-            dataKey="band"
-            stackId="band"
-            fill="url(#bandFill)"
-            fillOpacity={0.65}
-            stroke="transparent"
-            name="Expected range"
-            isAnimationActive={false}
-          />
-
-          <Area
-            type="monotone"
-            dataKey="actual"
-            stroke="#ef4444"
-            fill="url(#actualFill)"
-            strokeWidth={2}
-            connectNulls={true}
-            name="actual"
-          />
-
-          <Line
-            type="monotone"
-            dataKey="trend"
-            stroke="#22d3ee"
-            strokeWidth={2}
-            connectNulls={true}
-            dot={false}
-            name="trend"
-          />
-
-          <ReferenceLine
-            y={benchmark}
-            stroke="#f59e0b"
-            strokeDasharray="5 5"
-            ifOverflow="extendDomain"
-          />
-
-          {capacityLine && (
-            <ReferenceLine
-              y={capacityLine}
-              stroke="rgba(255,255,255,0.45)"
-              strokeDasharray="2 4"
-              ifOverflow="extendDomain"
-            />
-          )}
-        </ComposedChart>
+          <CartesianGrid vertical={false} stroke="var(--v2-line)" />
+          <XAxis dataKey="ts" ticks={ticks} tickFormatter={ts => tick.format(ts)} tick={axis} minTickGap={44}
+            axisLine={false} tickLine={false} tickMargin={8} />
+          <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false}
+            domain={[0, (max: number) => Math.max(5, Math.ceil(max / 5) * 5)]} />
+          <Tooltip cursor={{ stroke: 'var(--v2-muted)', strokeDasharray: '3 4' }}
+            content={({ active, payload }) => {
+              const row = payload?.[0]?.payload as typeof rows[number] | undefined;
+              if (!active || row?.players == null) return null;
+              return <div className="si-tooltip">
+                <small>{stamp.format(row.ts)}</small>
+                <strong>{row.players} {row.players === 1 ? 'player' : 'players'}</strong>
+                {row.count > 1 && <small>Peak {row.peak} · {row.count} readings</small>}
+              </div>;
+            }} />
+          <ReferenceLine y={avgPlayers} stroke="var(--v2-muted)" strokeDasharray="4 5" />
+          <Area type="linear" dataKey="players" isAnimationActive={false} connectNulls={false}
+            stroke="var(--v2-online)" strokeWidth={2.25} fill="url(#si-fill)"
+            dot={props => {
+              const { cx, cy, index, payload } = props;
+              const isolated = rows[index - 1]?.players == null && rows[index + 1]?.players == null;
+              return <circle key={index} cx={cx} cy={cy} r={isolated && payload.players !== null ? 3 : 0} fill="var(--v2-online)" />;
+            }} />
+        </AreaChart>
       </ResponsiveContainer>
-      </div>
     </div>
   );
 }

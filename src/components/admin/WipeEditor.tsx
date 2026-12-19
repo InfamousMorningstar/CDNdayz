@@ -18,8 +18,8 @@ interface WipeEditorProps {
 }
 
 export default function WipeEditor({ token }: WipeEditorProps) {
-    const [wipeDates, setWipeDates] = useState<WipeDates | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
@@ -32,30 +32,30 @@ export default function WipeEditor({ token }: WipeEditorProps) {
     const [lastWipeDate, setLastWipeDate] = useState('');
     const [notes, setNotes] = useState('');
 
-    useEffect(() => {
-        fetchWipeDates();
-    }, []);
-
     const fetchWipeDates = async () => {
         try {
-            // Bypass the CDN cache: the public GET is cached for 5 minutes,
-            // but an admin must always see live values — especially straight
-            // after saving. Admin traffic is negligible, so this costs nothing.
-            const response = await fetch('/api/wipe-dates', { cache: 'no-store' });
+            // ?fresh skips the CDN copy, so an admin always sees live values,
+            // especially straight after saving.
+            const response = await fetch('/api/wipe-dates?fresh=' + Date.now(), { cache: 'no-store' });
+            if (!response.ok) throw new Error();
             const data = await response.json();
-            setWipeDates(data);
             setNextWipeWindow(data.nextWipeWindow);
             setWindowEndsOn(data.windowEndsOn || '');
             setWipeCycleMonths(data.wipeCycleMonths);
             setEstimatedDaysUntilWipe(data.estimatedDaysUntilWipe);
             setLastWipeDate(data.lastWipeDate);
             setNotes(data.notes);
-        } catch (err) {
-            setErrorMsg('Failed to load wipe dates');
+        } catch {
+            setLoadFailed(true);
         } finally {
             setIsLoading(false);
         }
     };
+
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- state is only set after the fetch
+        fetchWipeDates();
+    }, []);
 
     const handleSaveWipeDates = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -68,7 +68,7 @@ export default function WipeEditor({ token }: WipeEditorProps) {
             nextWipeWindow: nextWipeWindow.trim(),
             windowEndsOn,
             wipeCycleMonths: parseInt(wipeCycleMonths) || 4,
-            estimatedDaysUntilWipe: parseInt(estimatedDaysUntilWipe) || 120,
+            estimatedDaysUntilWipe: parseInt(estimatedDaysUntilWipe) || 0,
             lastWipeDate: lastWipeDate.trim(),
             notes: notes.trim(),
         };
@@ -93,14 +93,15 @@ export default function WipeEditor({ token }: WipeEditorProps) {
             const data = await response.json();
 
             if (!response.ok) {
-                setErrorMsg(data.error || 'Failed to save wipe dates');
+                setErrorMsg(response.status === 401
+                    ? 'Your session expired. Sign out, sign in again and save.'
+                    : data.error || 'Failed to save wipe dates');
                 return;
             }
 
-            setWipeDates(updatedWipeDates);
-            setSuccessMsg('Wipe dates updated successfully!');
-            setTimeout(() => setSuccessMsg(''), 3000);
-        } catch (err) {
+            setSuccessMsg('Saved. Visitors will see it within two minutes.');
+            setTimeout(() => setSuccessMsg(''), 6000);
+        } catch {
             setErrorMsg('An error occurred while saving');
         } finally {
             setIsSaving(false);
@@ -109,6 +110,11 @@ export default function WipeEditor({ token }: WipeEditorProps) {
 
     if (isLoading) {
         return <div className="text-neutral-400">Loading...</div>;
+    }
+
+    // Never offer a form that could save over data we could not read.
+    if (loadFailed) {
+        return <p role="alert">Could not load the current wipe dates. Reload the page to try again.</p>;
     }
 
     return (

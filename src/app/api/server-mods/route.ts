@@ -84,6 +84,7 @@ export async function GET() {
 
       try {
         const response = await fetch(url, {
+          signal: AbortSignal.timeout(5000),
           headers: {
             Accept: 'application/json',
           },

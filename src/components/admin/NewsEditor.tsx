@@ -47,29 +47,32 @@ const EXAMPLE_MESSAGE: NewsItem = {
 export default function NewsEditor({ token }: NewsEditorProps) {
     const [news, setNews] = useState<NewsItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [message, setMessage] = useState('');
     const [type, setType] = useState<'info' | 'alert' | 'event' | 'update'>('info');
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
 
-    useEffect(() => {
-        fetchNews();
-    }, []);
-
     const fetchNews = async () => {
         try {
-            // Bypass the CDN cache — see WipeEditor: admins must always read
-            // live data, not the 60s public cache.
-            const response = await fetch('/api/news-ticker', { cache: 'no-store' });
+            // ?fresh skips the CDN copy. Saving sends the whole list, so
+            // starting from an old one would erase newer announcements.
+            const response = await fetch('/api/news-ticker?fresh=' + Date.now(), { cache: 'no-store' });
+            if (!response.ok) throw new Error();
             const data = await response.json();
             setNews(Array.isArray(data) ? data : []);
-        } catch (err) {
-            setErrorMsg('Failed to load news');
+        } catch {
+            setLoadFailed(true);
         } finally {
             setIsLoading(false);
         }
     };
+
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- state is only set after the fetch
+        fetchNews();
+    }, []);
 
     const handleAddNews = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -78,17 +81,16 @@ export default function NewsEditor({ token }: NewsEditorProps) {
             return;
         }
 
+        const now = new Date();
         const newItem: NewsItem = {
-            id: Date.now(),
+            id: now.getTime(),
             type,
             message: message.trim(),
-            publishedAt: new Date().toISOString(),
+            publishedAt: now.toISOString(),
         };
 
         const updatedNews = [...news, newItem];
-        await saveNews(updatedNews);
-
-        if (!errorMsg) {
+        if (await saveNews(updatedNews)) {
             setMessage('');
             setType('info');
             setSuccessMsg('News item added successfully!');
@@ -118,13 +120,17 @@ export default function NewsEditor({ token }: NewsEditorProps) {
             const data = await response.json();
 
             if (!response.ok) {
-                setErrorMsg(data.error || 'Failed to save news');
-                return;
+                setErrorMsg(response.status === 401
+                    ? 'Your session expired. Sign out, sign in again and save.'
+                    : data.error || 'Failed to save news');
+                return false;
             }
 
             setNews(updatedNews);
-        } catch (err) {
+            return true;
+        } catch {
             setErrorMsg('An error occurred while saving');
+            return false;
         } finally {
             setIsSaving(false);
         }
@@ -141,6 +147,11 @@ export default function NewsEditor({ token }: NewsEditorProps) {
 
     if (isLoading) {
         return <div className="text-neutral-400">Loading...</div>;
+    }
+
+    // Never offer a form that could save over data we could not read.
+    if (loadFailed) {
+        return <p role="alert">Could not load the current announcements. Reload the page to try again.</p>;
     }
 
     return (
@@ -167,7 +178,7 @@ export default function NewsEditor({ token }: NewsEditorProps) {
                     </div>
                 </div>
                 <p className="text-xs text-neutral-500 mt-3">
-                    ✓ Message is clear and concise • ✓ Type matches the content • ✓ Time renders in each viewer's local timezone
+                    ✓ Message is clear and concise • ✓ Type matches the content • ✓ Time renders in each viewer&apos;s local timezone
                 </p>
             </div>
 
@@ -214,7 +225,7 @@ export default function NewsEditor({ token }: NewsEditorProps) {
                         <label className="block text-sm font-medium mb-2">Type</label>
                         <select
                             value={type}
-                            onChange={(e) => setType(e.target.value as any)}
+                            onChange={(e) => setType(e.target.value as typeof type)}
                             className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-neutral-100 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         >
                             <option value="info">ℹ️ Info</option>

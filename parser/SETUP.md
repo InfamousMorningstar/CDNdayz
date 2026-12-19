@@ -16,7 +16,7 @@ Either a zip or a folder containing these files. Put them anywhere on the DayZ s
 | `config.example.yaml` | A template for the settings file |
 | `install-service.bat` | Optional — makes it run automatically when Windows starts |
 | `uninstall-service.bat` | Optional — undoes the install above |
-| `nssm.exe` | Helper used by the install script |
+| `nssm.exe` | Helper used by the install script (download the win64 build from nssm.cc) |
 
 ---
 
@@ -24,8 +24,8 @@ Either a zip or a folder containing these files. Put them anywhere on the DayZ s
 
 Before you start, ask whoever runs CDN for **two things** and write them down:
 
-1. **An "ingest key"** — a long secret password. Keep it private.
-2. **Your server ID** — a short tag like `takistan-pvp` or `chernarus-hardcore`. It has to match exactly what CDN uses.
+1. **This machine's "ingest key"** — a long secret password. Each machine has its own, and it only works for the servers on that machine. Keep it private.
+2. **Your server IDs** — short tags like `namalsk` or `deerisle`. They have to match exactly what CDN uses.
 
 That's the whole list.
 
@@ -41,7 +41,7 @@ That's the whole list.
 
 ```yaml
 website:
-  ingest_url: "https://cdndayz.com/api/pvp/ingest"
+  ingest_url: "https://www.cdndayz.com/api/pvp/ingest"
   ingest_key: "PASTE-THE-SECRET-KEY-HERE"
 
 servers:
@@ -71,7 +71,7 @@ cdn-pvp-parser.exe test-config
 You should see something like:
 
 ```
-[OK] takistan-pvp → C:\DayZ\profiles (3 .ADM files found)
+[OK] namalsk (Namalsk) -> C:\DayZServers\Namalsk\profiles  (3 .ADM files)
 ```
 
 If you see `[OK]`, your settings are good.
@@ -82,9 +82,11 @@ Then check that the secret key works:
 cdn-pvp-parser.exe ping
 ```
 
-You want to see the message **`auth OK, endpoint reachable.`** — that proves it can talk to the website with your key.
+You want every server to report success — that proves it can talk to the website with your key.
 
-> If you see `401 Unauthorized` — the ingest key is wrong. Double-check it.
+> If you see `401` — the ingest key is wrong. Double-check it.
+> If you see `403` — the key is for the other machine, or that server isn't on this machine.
+> If you see `400` — the server ID is wrong.
 > If you see a network error — check your firewall isn't blocking outbound HTTPS.
 
 ---
@@ -113,13 +115,16 @@ This makes the parser start automatically when Windows boots and keep running in
 
 1. **Right-click `install-service.bat` → Run as administrator.**
 2. Click **Yes** when Windows asks for permission.
-3. You'll see a message saying the service was installed and started.
+3. It checks your settings and key first. If something is wrong it tells you and changes nothing.
+4. You'll see a message saying the service was installed and started.
 
 That's it. From now on:
 
 - It runs in the background — you won't see a window.
 - It auto-restarts if it ever crashes.
 - It starts again every time you reboot.
+- It runs under its own limited account that can only read the logs and write to its own data folder.
+- `config.yaml` now opens only for administrators. To edit it, start Notepad with **Run as administrator**, then restart the service.
 
 To stop or remove it later: right-click **`uninstall-service.bat` → Run as administrator**.
 
@@ -139,7 +144,7 @@ If nothing shows up after 5 minutes of activity, check the parser's log file (se
 
 ## Where to find things
 
-The parser keeps a few files for its own use, in the same folder as the `.exe` by default:
+The parser keeps a few files for its own use in `C:\ProgramData\CDN-PvP-Parser`:
 
 | File | What it's for |
 |---|---|
@@ -147,7 +152,7 @@ The parser keeps a few files for its own use, in the same folder as the `.exe` b
 | `queue.jsonl` | Holds events that haven't been sent yet (used when the website is briefly down). |
 | `agent.log` | Plain-text log of what the parser is doing. Open this if something looks wrong. |
 
-**Safe to delete?** Yes — but only if the parser isn't running. If you delete `state.json` it will re-read every `.ADM` file from the start (the website will just ignore duplicates).
+**Safe to delete?** `state.json`, yes, but only if the parser isn't running. It will re-read every `.ADM` file from the start, and the website will ignore duplicates. Keep `queue.jsonl`: those events haven't been sent yet.
 
 ---
 
@@ -174,7 +179,7 @@ It does **not** send:
 No. It reads the log files DayZ already writes — DayZ doesn't even know it's there.
 
 **What if the website goes down?**
-The parser stores events locally in `queue.jsonl` and sends them as soon as the website is back. Nothing is lost.
+The parser stores events locally in `queue.jsonl` and sends them once the website is back, usually within 15 minutes. PvP events older than 30 days are refused.
 
 **What if I restart the DayZ server (new `.ADM` file)?**
 The parser auto-detects the new file and starts reading it. No action needed from you.
