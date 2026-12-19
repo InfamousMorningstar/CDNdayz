@@ -1,3 +1,4 @@
+import { verifyAdminToken } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import { join } from 'path';
@@ -13,13 +14,6 @@ type NewsItem = {
     publishedAt?: string;
 };
 
-function verifyAdminToken(req: NextRequest): boolean {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-        return false;
-    }
-    return authHeader.slice(7).length > 0;
-}
 
 async function readNews() {
     // Use Vercel KV in production
@@ -108,7 +102,7 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
     try {
         // Verify admin token
-        if (!verifyAdminToken(request)) {
+        if (!await verifyAdminToken(request)) {
             return NextResponse.json(
                 { error: 'Unauthorized' },
                 { status: 401 }

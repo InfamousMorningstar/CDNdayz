@@ -7,7 +7,7 @@ interface ServerMiniCardProps {
   map: string;
   players: number;
   maxPlayers: number;
-  status: 'online' | 'offline' | 'restarting' | 'maintenance';
+  status: 'online' | 'offline' | 'restarting' | 'maintenance' | 'unknown';
   ping?: number;
   connect: string;
 }
@@ -169,7 +169,7 @@ function getTheme(name: string, map: string): Theme {
 export function ServerMiniCard({ name, map, players, maxPlayers, status, ping, connect }: ServerMiniCardProps) {
   const [copied, setCopied] = useState(false);
   const isOnline = status === 'online';
-  const statusText = status === 'restarting' ? 'Restarting' : isOnline ? 'Online' : 'Offline';
+  const statusText = status === 'unknown' ? 'Unverified' : status === 'restarting' ? 'Restarting' : isOnline ? 'Online' : 'Offline';
   const theme = getTheme(name, map);
   const displayMap = map.toLowerCase() === 'takistan' ? 'Takistan' : map;
 

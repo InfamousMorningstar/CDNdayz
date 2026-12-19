@@ -1,3 +1,4 @@
+import { issueAdminSession } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
@@ -7,7 +8,7 @@ export async function POST(request: NextRequest) {
         // Get admin password from environment variable
         const adminPassword = process.env.ADMIN_PASSWORD;
 
-        if (!adminPassword) {
+        if (!adminPassword || (process.env.CDN_SESSION_SECRET?.length ?? 0) < 32) {
             return NextResponse.json(
                 { error: 'Admin not configured' },
                 { status: 500 }
@@ -21,8 +22,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // Generate a simple token (in production, use a proper JWT or session)
-        const token = Buffer.from(`${Date.now()}:${Math.random()}`).toString('base64');
+        const token = await issueAdminSession();
 
         return NextResponse.json({ token }, { status: 200 });
     } catch (error) {

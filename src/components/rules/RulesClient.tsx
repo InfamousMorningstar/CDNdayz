@@ -1,28 +1,64 @@
 "use client";
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, Hammer, MessageSquare, AlertTriangle, BookOpen, Terminal, Construction, Users, Home, ExternalLink, Cpu } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
+import Link from 'next/link';
+import { ArrowRight, Shield, Hammer, MessageSquare, AlertTriangle, BookOpen, Terminal, Construction, Users, Home, ExternalLink, Cpu, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DiscordLink } from '@/components/ui/DiscordLink';
-import { cn } from '@/lib/utils';
 import { DISCORD_SUPPORT_CHANNEL_URL } from '@/lib/links';
+import { getBuildingServerNames } from '@/lib/servers';
 
 type Tab = 'general' | 'building' | 'scifi';
+
+const chapters = {
+  general: {
+    label: 'General & Discord',
+    icon: Shield,
+    links: [
+      ['hardcore', 'Hardcore server rules'],
+      ['community-standards', 'Community standards'],
+      ['ticket-system', 'Ticket system'],
+      ['important-notes', 'Important notes'],
+      ['communication', 'Communication protocols'],
+    ],
+  },
+  building: {
+    label: 'Base Building',
+    icon: Hammer,
+    links: [
+      ['build-zones', 'Build zones & radius'],
+      ['building-systems', 'Systems'],
+      ['territory-setup', 'Territory setup'],
+      ['bunkers', 'Bunkers'],
+      ['housing', 'Housing'],
+    ],
+  },
+  scifi: {
+    label: 'Sci-fi Archive',
+    icon: Cpu,
+    links: [
+      ['banov-archive', 'Sci-fi Banov archive'],
+      ['weapon-tiers', 'Yrtsk weapons by tier'],
+      ['black-market', 'Black market'],
+      ['dungeon-rules', 'Dungeon rules'],
+    ],
+  },
+} as const;
+
+const chapterOrder: Tab[] = ['general', 'building', 'scifi'];
 
 const faqData = {
   gameplay: [
     {
       question: 'What type of server is this?',
       answer:
-        `CDN is a PvE-focused network. Survival, exploration, and cooperation come first across all servers.\n\nThe one exception is CDN Takistan — a Shoot to Kill PvP server where both AI and other players are a threat. If you're here to ruin someone's day for fun... Takistan is the place. Everywhere else, that's not welcome.`,
+        `CDN is a PvE-focused network. Survival, exploration, and cooperation come first on our PvE servers. NasdaraPvp is the dedicated PvP server. Check the Hardcore Server Rules for territory PvP and raiding policies.`,
     },
     {
       question: 'How do I join the server?',
       answer:
-        `Find us through the DayZ launcher (or use our direct connect info). If you get stuck, that's what Discord is for-don't suffer in silence.`,
+        `Choose a server on the Servers page and copy its address. Enter the IP and game port under Direct Connect in the DayZ launcher.`,
     },
     {
       question: 'Will there be events?',
@@ -56,7 +92,7 @@ Note: If it's not working, something's off - either it's not claimed, not empty,
   rules: [
     {
       question: 'Is PvP allowed at all?',
-      answer: `Almost everywhere — no. CDN is a PvE-focused network.\n\nThe one exception is CDN Takistan, which is a Shoot to Kill PvP server. On Takistan, expect to encounter AI enemies and other players — everyone is a threat. If you're not looking for that, stick to the other servers.`,
+      answer: `NasdaraPvp is the dedicated PvP server. On Hardcore servers, check the Hardcore Server Rules for territory PvP and raiding policies.`,
     },
     {
       question: 'What happens if I break the rules?',
@@ -139,59 +175,40 @@ export function RulesClient() {
   const hasFaqResults = filteredGameplay.length > 0 || filteredRules.length > 0 || filteredTechnical.length > 0;
 
   return (
-    <div className="max-w-6xl mx-auto">
-      {/* Tab Navigation */}
-      <div className="flex flex-wrap justify-center gap-3 mb-8 sm:mb-12">
-        <button
-          onClick={() => setActiveTab('general')}
-          className={cn(
-            "w-full sm:w-auto justify-center flex items-center gap-2 px-4 sm:px-8 py-3 sm:py-4 rounded-full text-base sm:text-lg font-bold transition-all duration-300 border",
-            activeTab === 'general'
-              ? "bg-red-600 border-red-500 text-white shadow-[0_0_20px_rgba(220,38,38,0.4)]"
-              : "bg-white dark:bg-neutral-900/50 border-gray-200 dark:border-neutral-800 text-gray-500 dark:text-neutral-400 hover:border-red-500/50 hover:text-gray-900 dark:hover:text-white"
-          )}
-        >
-          <Shield className="w-5 h-5" />
-          General & Discord
-        </button>
-        <button
-          onClick={() => setActiveTab('building')}
-          className={cn(
-            "w-full sm:w-auto justify-center flex items-center gap-2 px-4 sm:px-8 py-3 sm:py-4 rounded-full text-base sm:text-lg font-bold transition-all duration-300 border",
-            activeTab === 'building'
-              ? "bg-red-600 border-red-500 text-white shadow-[0_0_20px_rgba(220,38,38,0.4)]"
-              : "bg-white dark:bg-neutral-900/50 border-gray-200 dark:border-neutral-800 text-gray-500 dark:text-neutral-400 hover:border-red-500/50 hover:text-gray-900 dark:hover:text-white"
-          )}
-        >
-          <Hammer className="w-5 h-5" />
-          Base Building
-        </button>
-        <button
-          onClick={() => setActiveTab('scifi')}
-          className={cn(
-            "w-full sm:w-auto justify-center flex items-center gap-2 px-4 sm:px-8 py-3 sm:py-4 rounded-full text-base sm:text-lg font-bold transition-all duration-300 border",
-            activeTab === 'scifi'
-              ? "bg-violet-600 border-violet-500 text-white shadow-[0_0_20px_rgba(139,92,246,0.4)]"
-              : "bg-white dark:bg-neutral-900/50 border-gray-200 dark:border-neutral-800 text-gray-500 dark:text-neutral-400 hover:border-violet-500/50 hover:text-gray-900 dark:hover:text-white"
-          )}
-        >
-          <Cpu className="w-5 h-5" />
-          Sci-fi Server
-        </button>
-      </div>
+    <div className="handbook-layout">
+      <nav className="handbook-nav" aria-label="Rules handbook">
+        <div role="group" aria-label="Rule chapters" className="handbook-chapters">
+          {chapterOrder.map((chapter) => {
+            const { label, icon: Icon } = chapters[chapter];
+            return (
+              <button
+                key={chapter}
+                type="button"
+                aria-pressed={activeTab === chapter}
+                aria-controls="handbook-chapter"
+                onClick={() => setActiveTab(chapter)}
+              >
+                <Icon size={17} aria-hidden="true" /> {label}
+              </button>
+            );
+          })}
+        </div>
+        <ul className="handbook-section-links" aria-label={chapters[activeTab].label + ' sections'}>
+          {chapters[activeTab].links.map(([id, label]) => (
+            <li key={id}><a href={'#' + id}>{label}</a></li>
+          ))}
+        </ul>
+        <a className="handbook-nav-link" href="#faq"><BookOpen size={16} aria-hidden="true" /> FAQs</a>
+        <Link className="handbook-nav-link" href="/rules/building">
+          Building rules <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      </nav>
 
-      <div className="min-h-[520px]">
-        <AnimatePresence mode="wait">
+      <div className="handbook-reading">
+        <div id="handbook-chapter" role="region" aria-label={chapters[activeTab].label}>
           {activeTab === 'general' ? (
-            <motion.div
-              key="general"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-8"
-            >
-              <Card className="p-6 md:p-8 bg-red-950/25 border-red-500/40 shadow-[0_0_35px_rgba(220,38,38,0.18)]">
+            <div key="general" className="handbook-policy space-y-8">
+              <section id="hardcore" className="handbook-policy-section handbook-alert">
                 <div className="flex items-center gap-3 mb-4">
                   <AlertTriangle className="text-red-400 w-6 h-6" />
                   <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Hardcore Server Rules</h2>
@@ -218,11 +235,11 @@ export function RulesClient() {
                     <p className="text-xs text-gray-400 dark:text-neutral-500 mt-2">No PvE protection in these areas.</p>
                   </div>
                 </div>
-              </Card>
+              </section>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-8">
                 {/* General Conduct */}
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
+                <section id="community-standards" className="handbook-policy-section">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <Users className="text-red-500 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Community Standards</h2>
@@ -257,10 +274,10 @@ export function RulesClient() {
                       <span>Always ask before sending direct messages to other members.</span>
                     </li>
                   </ul>
-                </Card>
+                </section>
 
                 {/* Ticket System */}
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
+                <section id="ticket-system" className="handbook-policy-section">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <Terminal className="text-red-500 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Ticket System</h2>
@@ -291,9 +308,9 @@ export function RulesClient() {
                        Politeness will also make things go smoother. Our admins are on throughout the day, but not all day, so please be patient when making a ticket.
                      </p>
                   </div>
-                </Card>
+                </section>
 
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800 md:col-span-2">
+                <section id="important-notes" className="handbook-policy-section md:col-span-2">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <AlertTriangle className="text-amber-400 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Important Notes</h2>
@@ -324,10 +341,10 @@ export function RulesClient() {
                       <span>The ticket system is for us as much as it is for you. It helps us track bugs and issues, and skipping that process breaks that workflow. Tickets can be made in Discord in the open-a-ticket channel.</span>
                     </li>
                   </ul>
-                </Card>
+                </section>
 
                 {/* Chat Rules */}
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800 md:col-span-2">
+                <section id="communication" className="handbook-policy-section md:col-span-2">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <MessageSquare className="text-red-500 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Communication Protocols</h2>
@@ -374,7 +391,7 @@ export function RulesClient() {
                           </li>
                           <li className="flex gap-2">
                             <span className="text-red-500">›</span> 
-                            <span>Reiterating: Respect everyone you interact with here. <strong className="text-white">Toxicity is not welcome on the CDN servers.</strong></span>
+                            <span>Reiterating: Respect everyone you interact with here. <strong className="text-gray-900 dark:text-white">Toxicity is not welcome on the CDN servers.</strong></span>
                           </li>
                         </ul>
                       </div>
@@ -402,21 +419,14 @@ export function RulesClient() {
                       </div>
                     </div>
                   </div>
-                </Card>
+                </section>
               </div>
-            </motion.div>
+            </div>
           ) : activeTab === 'building' ? (
-            <motion.div
-              key="building"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-8"
-            >
+            <div key="building" className="handbook-policy space-y-8">
               {/* Build Radius & Restrictions */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-8">
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800 lg:col-span-2">
+                <section id="build-zones" className="handbook-policy-section lg:col-span-2">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <Construction className="text-red-500 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Build Zones & Radius</h2>
@@ -459,9 +469,9 @@ export function RulesClient() {
                       </p>
                     </div>
                   </div>
-                </Card>
+                </section>
 
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
+                <section id="building-systems" className="handbook-policy-section">
                    <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <Hammer className="text-red-500 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Systems</h2>
@@ -469,15 +479,15 @@ export function RulesClient() {
                   <div className="space-y-4">
                     <div>
                       <Badge variant="outline" className="mb-2 text-red-400 border-red-500/30">Expansion Building</Badge>
-                      <p className="text-xs text-gray-500 dark:text-neutral-500">DeerIsle, Bitterroot, Sakhal, Chernarus (Noob Friendly)</p>
+                      <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('expansion').join(', ')}</p>
                     </div>
                     <div>
                       <Badge variant="outline" className="mb-2 text-amber-400 border-amber-500/30">Base Building Plus</Badge>
-                      <p className="text-xs text-gray-500 dark:text-neutral-500">Hardcore Livonia, Hardcore Hashima, Hardcore Chernarus, Takistan (PvP)</p>
+                      <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('bbp').join(', ')}</p>
                     </div>
                     <div>
                       <Badge variant="outline" className="mb-2 text-emerald-400 border-emerald-500/30">No Mod</Badge>
-                      <p className="text-xs text-gray-500 dark:text-neutral-500">Reg Livonia, Reg Chernarus, Banov, Scifi Banov, Namalsk</p>
+                      <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('vanilla').join(', ')}</p>
                     </div>
                     <div className="pt-2">
                          <a href="/features" className="text-xs text-red-500 hover:text-red-400 underline decoration-red-500/30 underline-offset-4">
@@ -485,10 +495,10 @@ export function RulesClient() {
                          </a>
                     </div>
                   </div>
-                </Card>
+                </section>
               </div>
 
-              <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800 md:col-span-2">
+              <section id="territory-setup" className="handbook-policy-section md:col-span-2">
                 <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                   <BookOpen className="text-blue-400 w-6 h-6" />
                   <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Territory Setup</h2>
@@ -499,11 +509,11 @@ export function RulesClient() {
                     To create a territory, place a <strong className="text-blue-950 dark:text-white">Flag Kit</strong>. On some maps it is sold at the Trader, and on others you can craft one with <strong className="text-blue-950 dark:text-white">3 short sticks and rope</strong>. If you place your territory and want to move it, press <strong className="text-blue-950 dark:text-white">B</strong>, open <strong className="text-blue-950 dark:text-white">Manage Territory</strong>, and delete it. You will get the Flag Kit back so you can place it somewhere else. The <strong className="text-blue-950 dark:text-white">B</strong> menu also has other usefull in-game info and tips.
                   </p>
                 </div>
-              </Card>
+              </section>
 
               {/* Bunkers & Specialty */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-8">
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
+                <section id="bunkers" className="handbook-policy-section">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <Shield className="text-red-500 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Bunkers</h2>
@@ -544,9 +554,9 @@ export function RulesClient() {
                       </ol>
                     </div>
                   </div>
-                </Card>
+                </section>
 
-                <Card className="p-5 sm:p-8 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
+                <section id="housing" className="handbook-policy-section">
                   <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-white/5">
                     <Home className="text-red-500 w-6 h-6" />
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Housing</h2>
@@ -610,24 +620,17 @@ export function RulesClient() {
                       </ul>
                     </div>
                   </div>
-                </Card>
+                </section>
               </div>
-            </motion.div>
+            </div>
           ) : (
-            <motion.div
-              key="scifi"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-5"
-            >
+            <div key="scifi" className="handbook-policy space-y-5">
               {/* Banner + Rep side by side */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <Card className="p-5 bg-violet-950/25 border-violet-500/40 shadow-[0_0_25px_rgba(139,92,246,0.12)] lg:col-span-2">
+                <section id="banov-archive" className="handbook-policy-section handbook-archive lg:col-span-2">
                   <div className="flex items-center gap-2 mb-2">
                     <Cpu className="text-violet-400 w-5 h-5 shrink-0" />
-                    <h2 className="text-xl font-heading font-bold text-gray-900 dark:text-white">Sci-fi Banov</h2>
+                    <h2 className="text-xl font-heading font-bold text-gray-900 dark:text-white">Sci-fi Banov archive</h2>
                     <Badge variant="outline" className="ml-auto border-violet-500/40 text-violet-400 bg-violet-500/10 text-xs">Banov Map</Badge>
                   </div>
                   <p className="text-sm text-gray-600 dark:text-neutral-400 leading-relaxed">
@@ -642,9 +645,9 @@ export function RulesClient() {
                     <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 border border-amber-500/20 text-amber-300">Parkour Blackmarket</span>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 border border-rose-500/20 text-rose-300">Hidden Special Trader</span>
                   </div>
-                </Card>
+                </section>
 
-                <Card className="p-5 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-violet-500/20">
+                <section id="reputation" className="handbook-policy-section">
                   <p className="text-xs text-gray-500 dark:text-neutral-500 uppercase tracking-widest font-mono mb-3">Rep Required to Unlock</p>
                   <ul className="space-y-2 text-sm">
                     <li className="flex items-center justify-between">
@@ -680,11 +683,11 @@ export function RulesClient() {
                       <span className="font-mono font-bold text-rose-400 text-xs">+500 rep</span>
                     </li>
                   </ul>
-                </Card>
+                </section>
               </div>
 
               {/* All Weapon Tiers — compact pill layout */}
-              <Card className="p-5 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
+              <section id="weapon-tiers" className="handbook-policy-section">
                 <div className="flex items-center gap-3 mb-4">
                   <p className="text-xs text-gray-500 dark:text-neutral-500 uppercase tracking-widest font-mono">Yrtsk Weapons by Tier</p>
                   <div className="flex gap-2 ml-auto">
@@ -767,10 +770,10 @@ export function RulesClient() {
                     <p className="text-[10px] text-neutral-500 mt-2">Tier 4/5 range</p>
                   </div>
                 </div>
-              </Card>
+              </section>
 
               {/* Black Market Spoiler Policy */}
-              <Card className="p-5 bg-violet-950/20 border-violet-500/30">
+              <section id="black-market" className="handbook-policy-section">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-violet-500/20">
                   <Shield className="text-violet-400 w-4 h-4 shrink-0" />
                   <h3 className="font-heading font-bold text-gray-900 dark:text-white">Black Market — Discovery Policy</h3>
@@ -781,11 +784,11 @@ export function RulesClient() {
                   <li className="flex gap-2"><span className="text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Hints are fine, coords are not.</strong> Vague clues in chat are acceptable; dropping a pin or naming the exact spot is not.</span></li>
                   <li className="flex gap-2"><span className="text-emerald-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Bringing friends is fair game.</strong> If you team up with players who haven't found it yet and you all just <em>happen</em> to be heading that way together… that's just good teamwork. 😉</span></li>
                 </ul>
-              </Card>
+              </section>
 
               {/* Dungeon + Blackmarket + Special Trader */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <Card className="p-5 bg-red-950/20 border-red-500/30 md:col-span-2">
+                <section id="dungeon-rules" className="handbook-policy-section handbook-alert md:col-span-2">
                   <div className="flex items-center gap-2 mb-4 pb-3 border-b border-red-500/20">
                     <AlertTriangle className="text-red-400 w-4 h-4 shrink-0" />
                     <h3 className="font-heading font-bold text-gray-900 dark:text-white">Dungeon Rules</h3>
@@ -798,10 +801,10 @@ export function RulesClient() {
                     <li className="flex gap-2"><span className="text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Start:</strong> Announce <span className="font-mono text-xs bg-black/20 px-1 py-0.5 rounded">Starting dungeon run</span> in chat before entering.</span></li>
                     <li className="flex gap-2"><span className="text-amber-400 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Finish:</strong> Announce <span className="font-mono text-xs bg-black/20 px-1 py-0.5 rounded">Dungeon completed [name]</span> in chat on completion.</span></li>
                   </ul>
-                </Card>
+                </section>
 
                 <div className="flex flex-col gap-5">
-                  <Card className="p-4 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-violet-500/20 flex-1">
+                  <section id="hidden-blackmarket" className="handbook-policy-section flex-1">
                     <div className="flex items-center gap-2 mb-2 pb-2 border-b border-gray-200 dark:border-white/5">
                       <Shield className="text-violet-400 w-3.5 h-3.5" />
                       <h3 className="font-heading font-bold text-gray-900 dark:text-white text-sm">Hidden Blackmarket</h3>
@@ -809,9 +812,9 @@ export function RulesClient() {
                     <p className="text-xs text-gray-600 dark:text-neutral-400 leading-relaxed">
                       Survive the deadly <strong className="text-gray-900 dark:text-white">PARKOUR</strong> gauntlet to access illicit weapons and rare armor. The backdoor is deadlier than the front.
                     </p>
-                  </Card>
+                  </section>
 
-                  <Card className="p-4 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-amber-500/20 flex-1">
+                  <section id="special-trader" className="handbook-policy-section flex-1">
                     <div className="flex items-center gap-2 mb-2 pb-2 border-b border-gray-200 dark:border-white/5">
                       <Shield className="text-amber-400 w-3.5 h-3.5" />
                       <h3 className="font-heading font-bold text-gray-900 dark:text-white text-sm">Special Trader</h3>
@@ -819,98 +822,54 @@ export function RulesClient() {
                     <p className="text-xs text-gray-600 dark:text-neutral-400 leading-relaxed">
                       Elusive merchant with exclusive items. Find him in the wilds. Hint: <em className="text-gray-900 dark:text-white">&quot;It&apos;s not hard to find.&quot;</em>
                     </p>
-                  </Card>
+                  </section>
                 </div>
               </div>
 
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
-      </div>
-
-      <section className="mt-12 sm:mt-14">
-        <div className="flex items-center gap-3 mb-5 sm:mb-6">
-          <BookOpen className="text-red-500 w-6 h-6" />
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-heading font-bold text-gray-900 dark:text-white">
-            <span className="text-red-500">FAQs</span>
-          </h2>
         </div>
 
-        <p className="text-gray-500 dark:text-neutral-400 mb-6 sm:mb-8 max-w-3xl text-sm sm:text-base leading-relaxed">
-          Quick answers for gameplay, rule enforcement, and common technical joining/mod issues.
-        </p>
-        <p className="text-neutral-500 text-xs sm:text-sm mb-6 sm:mb-8 max-w-3xl leading-relaxed">
-          Note: Network default is PvE. Any Hardcore exceptions (territory PvP and raid policy) are explicitly listed in the Hardcore Server Rules section above.
-        </p>
+        <section id="faq" className="handbook-faq" aria-labelledby="faq-heading">
+          <h2 id="faq-heading">FAQs</h2>
+          <p>Quick answers for gameplay, rule enforcement, and common technical joining/mod issues.</p>
+          <p>Note: Network default is PvE. Any Hardcore exceptions (territory PvP and raid policy) are explicitly listed in the Hardcore Server Rules section above.</p>
 
-        <div className="mb-5 sm:mb-6">
-          <input
-            value={faqQuery}
-            onChange={(event) => setFaqQuery(event.target.value)}
-            placeholder="Search FAQ (joining, mods, rules, performance...)"
-            className="w-full max-w-xl min-h-11 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-black/30 px-4 py-2.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-red-500/50"
-            aria-label="Search FAQ"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <Card className="p-4 sm:p-6 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
-            <div className="mb-4">
-              <h3 className="text-gray-900 dark:text-white font-bold">Gameplay</h3>
-            </div>
-            <div className="space-y-3">
-              {filteredGameplay.map((item) => (
-                <details key={item.question} className="group rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/20 p-3.5 sm:p-4 open:border-red-500/30">
-                  <summary className="cursor-pointer list-none text-[15px] sm:text-sm font-semibold text-gray-900 dark:text-white leading-relaxed flex items-start justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/80 rounded min-h-10">
-                    <span>{item.question}</span>
-                    <span className="text-red-400 text-xs group-open:rotate-45 transition-transform">+</span>
-                  </summary>
-                  <p className="text-sm text-gray-500 dark:text-neutral-400 mt-3 leading-relaxed whitespace-pre-line">{item.answer}</p>
-                </details>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="p-4 sm:p-6 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
-            <div className="mb-4">
-              <h3 className="text-gray-900 dark:text-white font-bold">Server Rules / Gameplay</h3>
-            </div>
-            <div className="space-y-3">
-              {filteredRules.map((item) => (
-                <details key={item.question} className="group rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/20 p-3.5 sm:p-4 open:border-amber-500/30">
-                  <summary className="cursor-pointer list-none text-[15px] sm:text-sm font-semibold text-gray-900 dark:text-white leading-relaxed flex items-start justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/80 rounded min-h-10">
-                    <span>{item.question}</span>
-                    <span className="text-amber-400 text-xs group-open:rotate-45 transition-transform">+</span>
-                  </summary>
-                  <p className="text-sm text-gray-500 dark:text-neutral-400 mt-3 leading-relaxed whitespace-pre-line">{item.answer}</p>
-                </details>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="p-4 sm:p-6 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800">
-            <div className="mb-4">
-              <h3 className="text-gray-900 dark:text-white font-bold">Joining Issues / Mods / Performance</h3>
-            </div>
-            <div className="space-y-3">
-              {filteredTechnical.map((item) => (
-                <details key={item.question} className="group rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/20 p-3.5 sm:p-4 open:border-sky-500/30">
-                  <summary className="cursor-pointer list-none text-[15px] sm:text-sm font-semibold text-gray-900 dark:text-white leading-relaxed flex items-start justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/80 rounded min-h-10">
-                    <span>{item.question}</span>
-                    <span className="text-sky-400 text-xs group-open:rotate-45 transition-transform">+</span>
-                  </summary>
-                  <p className="text-sm text-gray-500 dark:text-neutral-400 mt-3 leading-relaxed whitespace-pre-line">{item.answer}</p>
-                </details>
-              ))}
-            </div>
-          </Card>
-        </div>
-        {!hasFaqResults && (
-          <div className="mt-6 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/25 px-4 py-3 text-sm text-gray-500 dark:text-neutral-400">
-            No FAQ entries matched your search. Try broader keywords like &quot;mods&quot;, &quot;join&quot;, or &quot;wipe&quot;.
+          <div className="handbook-search" role="search" aria-label="Search frequently asked questions">
+            <Search size={19} aria-hidden="true" />
+            <input
+              type="search"
+              value={faqQuery}
+              onChange={(event) => setFaqQuery(event.target.value)}
+              placeholder="Search FAQ (joining, mods, rules, performance…)"
+              aria-label="Search FAQ"
+            />
           </div>
-        )}
-      </section>
+
+          {([
+            ['Gameplay', filteredGameplay],
+            ['Server Rules / Gameplay', filteredRules],
+            ['Joining Issues / Mods / Performance', filteredTechnical],
+          ] as const).map(([title, items]) => items.length > 0 && (
+            <div key={title} className="handbook-faq-group">
+              <h3>{title}</h3>
+              <div>
+                {items.map((item) => (
+                  <details key={item.question}>
+                    <summary><span>{item.question}</span><span aria-hidden="true">+</span></summary>
+                    <p>{item.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          ))}
+          {!hasFaqResults && (
+            <p className="handbook-faq-empty" role="status">
+              No FAQ entries matched your search. Try broader keywords like &quot;mods&quot;, &quot;join&quot;, or &quot;wipe&quot;.
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

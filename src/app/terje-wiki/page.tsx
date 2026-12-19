@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { WikiExperience } from '@/components/wiki/WikiExperience';
+import './manual.css';
 
 export const metadata: Metadata = {
   title: "CDN Wiki | Terje Medicine & BoomLay's Things",

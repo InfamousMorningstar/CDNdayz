@@ -1,0 +1,177 @@
+.construction-page {
+  --plan-ink: #dbefe9;
+  --plan-muted: #b5cfc7;
+  --plan-base: #153c38;
+  --plan-grid: #477970;
+  --plan-mark: #f1c87e;
+  --build-mark: #825a20;
+  --build-wash: #ece3d3;
+  padding-block: calc(var(--v2-nav-height) + clamp(25px, 4.5vw, 60px) + env(safe-area-inset-top, 0px)) clamp(50px, 8vw, 95px);
+  color: var(--v2-ink);
+  background: var(--v2-base);
+}
+
+.dark .construction-page {
+  --build-mark: #f1c87e;
+  --build-wash: #322b1e;
+}
+
+.construction-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .87fr);
+  min-height: 315px;
+  overflow: hidden;
+  border: 1px solid var(--plan-grid);
+  border-radius: 13px;
+  color: var(--plan-ink);
+  background: var(--plan-base);
+}
+
+.construction-intro {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 12px;
+  padding: clamp(23px, 5vw, 56px);
+}
+
+.construction-intro h1 {
+  font-size: clamp(2.45rem, 6vw, 5.65rem);
+  font-weight: 725;
+  line-height: .88;
+  letter-spacing: -.075em;
+}
+
+.construction-intro p { max-width: 47ch; margin-top: 4px; color: var(--plan-muted); font-size: .98rem; line-height: 1.55; }
+.construction-back, .construction-feature-link, .construction-figure a { display: inline-flex; gap: 7px; align-items: center; min-height: 36px; font-weight: 640; }
+.construction-back { color: var(--plan-muted); font-size: .87rem; }
+.construction-feature-link, .construction-figure a { color: var(--plan-mark); font-size: .92rem; }
+.construction-feature-link svg, .construction-figure a svg { flex-shrink: 0; }
+.construction-back:hover, .construction-feature-link:hover, .construction-figure a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.construction-updated { color: var(--plan-muted); font-size: .78rem; }
+
+.construction-figure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  margin: 0;
+  min-width: 0;
+  border-left: 1px solid var(--plan-grid);
+  background:
+    radial-gradient(ellipse at 52% 48%, #8ac2ad24, transparent 65%),
+    repeating-linear-gradient(90deg, transparent 0 29px, #80b2a429 29px 30px),
+    repeating-linear-gradient(0deg, transparent 0 29px, #80b2a429 29px 30px);
+}
+
+.construction-plan-viewport { display: grid; align-items: center; justify-items: center; padding: 28px; perspective: 770px; overflow: hidden; }
+
+.construction-plan {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 301px);
+  aspect-ratio: 1.18;
+  transform: rotateX(36deg) rotateZ(-14deg);
+  transform-style: preserve-3d;
+}
+
+.construction-plan-paper {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #8ec3b2;
+  background:
+    linear-gradient(90deg, transparent calc(50% - .5px), #a8dacb78 50%, transparent calc(50% + .5px)),
+    linear-gradient(0deg, transparent calc(50% - .5px), #a8dacb78 50%, transparent calc(50% + .5px)),
+    repeating-linear-gradient(90deg, transparent 0 12px, #8ac2ad35 12px 13px),
+    repeating-linear-gradient(0deg, transparent 0 12px, #8ac2ad35 12px 13px),
+    #296258;
+  box-shadow: 0 5px #1c4942, 0 20px 33px #082824a0;
+}
+
+.construction-plan-paper > i { display: block; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); aspect-ratio: 1; border-radius: 50%; }
+.construction-ring-outer { width: 67%; border: 1px solid #c2e7d9; background: #a3e4d01a; }
+.construction-ring-inner { width: 33.5%; border: 1px dashed var(--plan-mark); background: #f1c87e1a; }
+.construction-pin { width: 9px; background: var(--plan-mark); box-shadow: 0 0 0 4px #f1c87e36; }
+
+.construction-plan > span {
+  position: absolute;
+  right: 2%;
+  padding: 4px 7px;
+  border: 1px solid var(--plan-grid);
+  border-radius: 3px;
+  background: #122f2b;
+  color: var(--plan-ink);
+  font: 700 clamp(.71rem, 1.6vw, .92rem)/1.25 var(--font-ibm-plex-mono), monospace;
+  white-space: nowrap;
+}
+
+.construction-plan > span::before { position: absolute; inset: 50% 100% auto auto; width: 24px; border-top: 1px solid currentColor; content: ""; }
+.construction-plan .construction-plan-outer-label { top: 24%; transform: translateZ(19px); }
+.construction-plan .construction-plan-inner-label { right: 21%; top: 52%; transform: translateZ(36px); color: var(--plan-mark); }
+.construction-figure figcaption { border-top: 1px solid var(--plan-grid); background: var(--plan-base); padding: 5px clamp(11px, 3vw, 25px); }
+
+.construction-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  padding-block: 7px;
+  margin-bottom: clamp(17px, 3vw, 32px);
+  border-bottom: 1px solid var(--v2-line);
+}
+
+.construction-index a { display: inline-flex; align-items: center; min-height: 42px; font-size: .9rem; font-weight: 650; color: var(--v2-muted); }
+.construction-index a:hover { color: var(--build-mark); text-decoration: underline; text-underline-offset: 4px; }
+
+.construction-content {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(19px, 3.8vw, 48px) clamp(14px, 2.7vw, 33px);
+}
+
+.construction-section { grid-column: span 6; min-width: 0; scroll-margin-top: calc(var(--v2-nav-height) + 24px); }
+#exclusion-zones { grid-column: span 8; }
+#enforcement { grid-column: span 4; }
+#territory-setup, #bunkers { grid-column: 1 / -1; }
+.construction-section-title { display: flex; align-items: center; gap: 9px; padding-block: 9px; border-top: 1px solid var(--v2-line); margin-bottom: 9px; }
+.construction-section-title svg { color: var(--build-mark); flex-shrink: 0; }
+.construction-section-title h2 { color: var(--v2-ink); font-size: clamp(1.38rem, 3vw, 2.05rem); font-weight: 705; letter-spacing: -.044em; line-height: 1.15; }
+.construction-sheet { min-width: 0; padding: clamp(13px, 2.7vw, 25px); border: 1px solid var(--v2-line); border-radius: 8px; background: var(--v2-surface); }
+.construction-sheet p, .construction-sheet li { line-height: 1.58; }
+.construction-sheet :is(p, li, span, div)[class*="text-gray-"]:not([class*="text-gray-900"]) { color: var(--v2-muted); }
+.construction-sheet :is(p, li, strong, span)[class*="text-rose-4"],
+.construction-sheet :is(p, li, strong, span)[class*="text-red-4"] { color: var(--v2-accent); }
+.construction-sheet :is(p, li, strong, span)[class*="text-amber-5"],
+.construction-sheet span[class*="text-red-500"] { color: var(--build-mark); }
+.construction-sheet h3 { font-size: clamp(1rem, 2.15vw, 1.22rem); letter-spacing: -.02em; }
+.construction-sheet h3 > span[class*="Option"], .construction-sheet .uppercase { text-transform: none; letter-spacing: 0; }
+#enforcement .construction-sheet { background: var(--build-wash); }
+#territory-setup .construction-sheet { padding: 0; }
+#territory-setup .construction-sheet > div { background: transparent; border: 0; }
+#territory-setup .construction-sheet svg { color: var(--build-mark); }
+#housing-options [class*="absolute top-0"] { position: static; display: inline-flex; margin-bottom: 9px; border-radius: 4px; background: var(--build-wash); color: var(--build-mark); font-family: inherit; }
+#bunkers > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+#bunkers > div > div { margin-top: 0; }
+#bunkers .construction-sheet :is(h3, h4) { color: var(--v2-ink); }
+#bunkers .construction-sheet ol span[class*="rounded-full"] { color: var(--build-mark); }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .construction-plan {
+    transform: rotateX(calc(36deg + var(--depth-y, 0deg))) rotateY(var(--depth-x, 0deg)) rotateZ(-14deg);
+    transition: transform 420ms cubic-bezier(.22, .61, .36, 1);
+  }
+}
+
+@media (max-width: 720px) {
+  .construction-masthead { grid-template-columns: 1fr; }
+  .construction-intro h1 br { display: none; }
+  .construction-figure { border-inline-start: 0; border-top: 1px solid var(--plan-grid); }
+  .construction-plan-viewport { max-height: 210px; padding: 20px; }
+  .construction-plan { width: min(71%, 205px); }
+  #exclusion-zones, #enforcement, .construction-section { grid-column: 1 / -1; }
+}
+
+@media (max-width: 560px) {
+  .construction-index { gap: 0 12px; }
+  .construction-index a { min-height: 36px; font-size: .82rem; }
+  #bunkers > div { grid-template-columns: 1fr; }
+}

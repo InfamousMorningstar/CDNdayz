@@ -1,5 +1,4 @@
-import { CinematicBackground } from '@/components/features/CinematicBackground';
-import { Card } from '@/components/ui/Card';
+import { FileCheck } from 'lucide-react';
 import { Shield, Info } from 'lucide-react';
 import { DISCORD_INVITE_URL } from '@/lib/links';
 import { DiscordLink } from '@/components/ui/DiscordLink';
@@ -11,15 +10,23 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <CinematicBackground>
-      <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-20 container mx-auto px-4 sm:px-6 relative z-10">
-        <div className="max-w-4xl mx-auto">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6 sm:mb-8">Terms of Service</h1>
-          
-          <Card className="p-5 sm:p-8 md:p-12 bg-white/80 dark:bg-neutral-900/60 border-gray-200 dark:border-neutral-800 backdrop-blur-md">
-            <div className="prose dark:prose-invert max-w-none space-y-8">
+    <div className="v2-shell legal-design legal-terms" data-page-design="terms">
+      <header className="legal-heading">
+        <FileCheck size={29} strokeWidth={1.5} aria-hidden="true" />
+        <div><h1>Terms of service</h1><p>The terms for using the CDN DayZ community website and its linked services.</p></div>
+      </header>
+      <div className="legal-layout">
+        <nav aria-label="On this page" className="legal-index">
+          <p>On this page</p>
+          <a href="#ownership">Project and ownership</a>
+            <a href="#liability">Liability disclaimer</a>
+            <a href="#services">Third-party services</a>
+            <a href="#contact">Contact</a>
+        </nav>
+        <article className="legal-paper">
+          <div className="prose dark:prose-invert max-w-none">
               
-              <section>
+              <section id="ownership">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <Info className="text-red-500" />
                   1. Project Nature & Ownership
@@ -42,7 +49,7 @@ export default function TermsPage() {
 
               <div className="h-px bg-white/5 my-8" />
 
-              <section>
+              <section id="liability">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">2. Liability Disclaimer</h2>
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
                   This website is provided "as is" without any warranties. The CDN web team is not responsible for:
@@ -56,7 +63,7 @@ export default function TermsPage() {
 
               <div className="h-px bg-white/5 my-8" />
 
-              <section>
+              <section id="services">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">3. Third-Party Services</h2>
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
                   This website integrates with external services to provide functionality:
@@ -73,7 +80,7 @@ export default function TermsPage() {
 
               <div className="h-px bg-white/5 my-8" />
 
-              <section>
+              <section id="contact">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">4. Contact</h2>
                 <div className="bg-gray-50 dark:bg-neutral-950/50 p-6 rounded-lg border border-gray-200 dark:border-neutral-800 mt-4">
                   <p className="text-gray-600 dark:text-neutral-300 mb-4">
@@ -86,9 +93,8 @@ export default function TermsPage() {
               </section>
 
             </div>
-          </Card>
-        </div>
+        </article>
       </div>
-    </CinematicBackground>
+    </div>
   );
 }

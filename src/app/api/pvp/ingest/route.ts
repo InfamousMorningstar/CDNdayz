@@ -8,7 +8,7 @@
  *
  * Request body:
  *   {
- *     "serverId": "chernarus-hardcore",
+ *     "serverId": "nasdara-pvp",
  *     "events": [PvPEvent, ...]
  *   }
  *
@@ -16,13 +16,12 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { ingestEvents, getStoreInfo } from '@/lib/pvp-store';
+import { ingestEvents, getStoreInfo, pvpServerIds } from '@/lib/pvp-store';
 import { PvPEvent } from '@/types/pvp';
-import { servers } from '@/lib/servers';
 
 const MAX_BATCH = 1000;
 
-const validServerIds = new Set(servers.map((s) => s.id));
+const validServerIds = new Set(pvpServerIds);
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const expected = process.env.PVP_INGEST_KEY;

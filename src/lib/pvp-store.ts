@@ -9,6 +9,16 @@
 // in src/lib/pvp-aggregate.ts.
 
 import { PvPEvent } from '@/types/pvp';
+import { servers } from '@/lib/servers';
+
+// Retired IDs keep their stored history and can still drain queued parser events.
+export const pvpServerIds = [
+  ...servers.map((server) => server.id),
+  'banov-scifi',
+  'chernarus-hardcore',
+  'livonia-snow',
+  'takistan-pvp',
+];
 
 const KV_KEY_PREFIX = 'cdn:pvp:events:';
 // Holds ~3-10 days of events depending on server activity. Older events

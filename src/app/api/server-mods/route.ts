@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { servers } from '@/lib/servers';
+import { getGameAddress, servers } from '@/lib/servers';
 
 interface DayzsaMod {
   name: string;
@@ -7,10 +7,6 @@ interface DayzsaMod {
 }
 
 interface DayzsaResult {
-  endpoint?: {
-    ip?: string;
-    port?: number;
-  };
   name?: string;
   hostname?: string;
   map?: string;
@@ -72,14 +68,6 @@ function getLiveServerMap(result: DayzsaResult | undefined, fallbackMap: string)
   return normalizeMapName(raw || fallbackMap);
 }
 
-function getLiveEndpoint(result: DayzsaResult | undefined, fallbackEndpoint: string): string {
-  if (!result?.endpoint?.ip || !result?.endpoint?.port) {
-    return fallbackEndpoint;
-  }
-
-  return `${result.endpoint.ip}:${result.endpoint.port}`;
-}
-
 export async function GET() {
   const now = Date.now();
 
@@ -91,8 +79,8 @@ export async function GET() {
 
   const records = await Promise.all(
     servers.map(async (server) => {
-      const endpoint = `${server.host}:${server.port}`;
-      const url = `https://dayzsalauncher.com/api/v1/query/${endpoint}`;
+      const endpoint = getGameAddress(server);
+      const url = `https://dayzsalauncher.com/api/v1/query/${server.host}:${server.port}`;
 
       try {
         const response = await fetch(url, {
@@ -115,13 +103,12 @@ export async function GET() {
         const mods = Array.isArray(data.result.mods) ? data.result.mods : [];
         const liveServerName = getLiveServerName(data.result, server.name);
         const liveServerMap = getLiveServerMap(data.result, server.map);
-        const liveEndpoint = getLiveEndpoint(data.result, endpoint);
 
         return {
           id: server.id,
           serverName: liveServerName,
           map: liveServerMap,
-          endpoint: liveEndpoint,
+          endpoint,
           modCount: mods.length,
           mods,
           source: 'dayzsalauncher.com/api/v1/query',

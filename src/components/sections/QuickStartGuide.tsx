@@ -26,7 +26,7 @@ const steps = [
   {
     step: "03",
     title: "Join CDN",
-    description: "Search for 'CDN' in the launcher filter to see our full list of modded PvE servers. Choose your map and join the action.",
+    description: "Choose a server, then copy its address to use with Direct Connect in the DayZ launcher.",
     icon: Play,
     action: { label: "View Server List", url: "/servers", internal: true }
   }

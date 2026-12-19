@@ -14,8 +14,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BarChart2, ChevronDown, MoonStar, Sparkles, ChevronUp } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
+import { ChevronDown, MoonStar, Sparkles, ChevronUp } from 'lucide-react';
 import { StatCards, TrendBadge } from './StatCards';
 import { InsightSummary } from './InsightSummary';
 import { ForecastPanel } from './ForecastPanel';
@@ -275,30 +274,14 @@ export function ServerIntelligence() {
     <section
       id="server-intelligence"
       aria-labelledby="intelligence-heading"
-      className="py-8 sm:py-10 bg-white/70 dark:bg-neutral-950/50 backdrop-blur-sm rounded-2xl border border-gray-200 dark:border-white/5 relative z-10"
+      className="v2-analytics"
     >
       <div className="w-full px-4 sm:px-6">
 
         {/* ── Section header ─────────────────────────────────────────── */}
-        <div className="flex flex-col items-center text-center mb-6 gap-1.5">
-          <Badge
-            variant="outline"
-            className="border-sky-500/35 text-sky-700 dark:text-sky-400 bg-sky-500/12 dark:bg-sky-900/10 backdrop-blur-sm px-4 py-1"
-          >
-            <BarChart2 className="w-3 h-3 mr-1.5 inline" />
-            Population Intelligence
-          </Badge>
-
-          <h2
-            id="intelligence-heading"
-            className="sr-only"
-          >
-            Population Intelligence
-          </h2>
-
-          <p className="text-gray-500 dark:text-neutral-400 text-sm sm:text-base max-w-2xl">
-            Premium activity analytics to help you pick the right server, right map, and right time window.
-          </p>
+        <div className="v2-analytics-heading">
+          <h2 id="intelligence-heading">Population trends</h2>
+          <p>Choose a server and time range to see when players are usually online.</p>
           {lastUpdatedAt && (
             <p className="text-xs text-gray-400 dark:text-neutral-500">
               Updated {Math.max(1, Math.floor((nowTick - lastUpdatedAt) / 1000))}s ago

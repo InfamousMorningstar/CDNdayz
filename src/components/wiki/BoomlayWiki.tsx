@@ -23,7 +23,6 @@ import {
   Youtube,
   ExternalLink,
 } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
 
 type BoomCategory =
   | 'Base Kit'
@@ -210,156 +209,45 @@ const entries: BoomEntry[] = [
   },
 ];
 
-function boomTheme(category: BoomCategory) {
-  switch (category) {
-    case 'Base Kit':
-      return {
-        badge: 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300',
-        stripe: 'bg-gradient-to-r from-amber-500 to-orange-400',
-        iconWrap: 'bg-amber-950/80 dark:bg-amber-500/20 border-amber-500/35 text-amber-600 dark:text-amber-300',
-        iconGlow: 'bg-amber-500/30',
-        sectionTone: 'text-amber-700 dark:text-amber-300',
-        motif: 'bg-[linear-gradient(125deg,rgba(245,158,11,0.15)_0%,transparent_30%)]',
-        frame: 'after:absolute after:inset-0 after:pointer-events-none after:border after:border-amber-500/15 after:rounded-2xl',
-        tag: 'CORE',
-      };
-    case 'Furniture':
-      return {
-        badge: 'border-orange-500/35 bg-orange-500/12 text-orange-700 dark:text-orange-300',
-        stripe: 'bg-gradient-to-r from-orange-500 to-amber-400',
-        iconWrap: 'bg-orange-950/80 dark:bg-orange-500/20 border-orange-500/35 text-orange-600 dark:text-orange-300',
-        iconGlow: 'bg-orange-500/30',
-        sectionTone: 'text-orange-700 dark:text-orange-300',
-        motif: 'bg-[radial-gradient(circle_at_14%_20%,rgba(249,115,22,0.18),transparent_30%)]',
-        frame: 'after:absolute after:inset-0 after:pointer-events-none after:border after:border-orange-500/15 after:rounded-2xl',
-        tag: 'FURNITURE',
-      };
-    case 'Storage':
-      return {
-        badge: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-        stripe: 'bg-gradient-to-r from-emerald-500 to-teal-400',
-        iconWrap: 'bg-emerald-950/80 dark:bg-emerald-500/20 border-emerald-500/35 text-emerald-600 dark:text-emerald-300',
-        iconGlow: 'bg-emerald-500/30',
-        sectionTone: 'text-emerald-700 dark:text-emerald-300',
-        motif: 'bg-[linear-gradient(145deg,rgba(16,185,129,0.14)_0%,transparent_36%)]',
-        frame: 'after:absolute after:inset-0 after:pointer-events-none after:border after:border-emerald-500/15 after:rounded-2xl',
-        tag: 'STORAGE',
-      };
-    case 'Lighting':
-      return {
-        badge: 'border-yellow-500/35 bg-yellow-500/12 text-yellow-700 dark:text-yellow-300',
-        stripe: 'bg-gradient-to-r from-yellow-400 to-amber-300',
-        iconWrap: 'bg-yellow-950/80 dark:bg-yellow-500/20 border-yellow-500/35 text-yellow-600 dark:text-yellow-300',
-        iconGlow: 'bg-yellow-400/30',
-        sectionTone: 'text-yellow-700 dark:text-yellow-300',
-        motif: 'bg-[radial-gradient(circle_at_84%_15%,rgba(234,179,8,0.18),transparent_32%)]',
-        frame: 'after:absolute after:inset-0 after:pointer-events-none after:border after:border-yellow-500/15 after:rounded-2xl',
-        tag: 'LIGHTING',
-      };
-    case 'Power':
-      return {
-        badge: 'border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300',
-        stripe: 'bg-gradient-to-r from-sky-500 to-cyan-400',
-        iconWrap: 'bg-sky-950/80 dark:bg-sky-500/20 border-sky-500/35 text-sky-600 dark:text-sky-300',
-        iconGlow: 'bg-sky-500/30',
-        sectionTone: 'text-sky-700 dark:text-sky-300',
-        motif: 'bg-[radial-gradient(circle_at_84%_15%,rgba(14,165,233,0.2),transparent_32%)]',
-        frame: 'after:absolute after:inset-0 after:pointer-events-none after:border after:border-sky-500/15 after:rounded-2xl',
-        tag: 'POWER',
-      };
-    default:
-      return {
-        badge: 'border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-300',
-        stripe: 'bg-gradient-to-r from-violet-500 to-fuchsia-400',
-        iconWrap: 'bg-violet-950/80 dark:bg-violet-500/20 border-violet-500/35 text-violet-600 dark:text-violet-300',
-        iconGlow: 'bg-violet-500/30',
-        sectionTone: 'text-violet-700 dark:text-violet-300',
-        motif: 'bg-[linear-gradient(135deg,rgba(139,92,246,0.16)_0%,transparent_34%)]',
-        frame: 'after:absolute after:inset-0 after:pointer-events-none after:border after:border-violet-500/15 after:rounded-2xl',
-        tag: 'UTILITY',
-      };
-  }
-}
 
 export function BoomlayWiki() {
   return (
     <>
-      <Card className="mb-5 p-4 sm:p-5 rounded-3xl bg-white/60 dark:bg-neutral-900/50 border-gray-200/60 dark:border-white/[0.07] backdrop-blur-2xl">
-        <p className="text-sm text-gray-600 dark:text-neutral-300 leading-relaxed">
-          <span className="font-semibold text-amber-600 dark:text-amber-300">BoomLay&apos;s Things</span> adds
-          craftable furniture, storage and working utility objects (fridge, rain collector, repair bench, lamps,
-          solar panel and more), almost all built around a simple <span className="font-semibold text-gray-900 dark:text-white">Wooden Pallet</span>.
-          Crafting can be enabled or disabled by your server owner, so some recipes below may not be active on every
-          server.
-        </p>
-      </Card>
+      <p className="manual-summary">
+        <strong>BoomLay&apos;s Things</strong> adds craftable furniture, storage and working utility objects (fridge, rain collector,
+        repair bench, lamps, solar panel and more), almost all built around a <strong>Wooden Pallet</strong>.
+        Server owners can enable or disable crafting, so some recipes may be unavailable on your server.
+      </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-3.5">
-        {entries.map((entry, index) => {
-          const theme = boomTheme(entry.category);
+      <div className="manual-entries">
+        {entries.map((entry) => {
           const Icon = entry.icon;
 
           return (
-            <Card
-              key={entry.name}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              whileHover={{ y: -4 }}
-              viewport={{ once: true, margin: '-40px' }}
-              transition={{ duration: 0.45, delay: Math.min(index, 8) * 0.035, ease: [0.22, 1, 0.36, 1] }}
-              className={`group relative overflow-hidden rounded-3xl border-gray-200/60 dark:border-white/[0.07] bg-white/70 dark:bg-neutral-900/50 backdrop-blur-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.5)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06),0_16px_40px_-16px_rgba(0,0,0,0.18)] transition-shadow duration-300 ${theme.motif}`}
-            >
-              <div className={`absolute inset-x-0 top-0 h-0.5 ${theme.stripe}`} />
-              <div className={`absolute -right-12 -top-12 h-28 w-28 rounded-full blur-3xl opacity-25 ${theme.iconGlow}`} />
-
-              <div className="p-3.5">
-                <div className="flex items-start gap-2.5 mb-2.5">
-                  <div className={`relative w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ${theme.iconWrap}`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-white leading-tight">{entry.name}</h2>
-                      <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-bold tracking-[0.18em] ${theme.badge}`}>
-                        {theme.tag}
-                      </span>
-                    </div>
-                    <span className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${theme.badge}`}>
-                      {entry.category}
-                    </span>
-                  </div>
+            <article key={entry.name} className="manual-entry">
+              <header>
+                <span className="manual-entry-icon"><Icon size={23} aria-hidden="true" /></span>
+                <div>
+                  <h3>{entry.name}</h3>
+                  <p>{entry.category}</p>
                 </div>
-
-                <div className="space-y-1.5">
-                  <div className="rounded-2xl border border-gray-200/50 dark:border-white/[0.06] bg-gray-50/60 dark:bg-white/[0.02] p-2.5">
-                    <p className={`text-[10px] uppercase tracking-[0.16em] mb-0.5 font-semibold ${theme.sectionTone}`}>Recipe</p>
-                    <p className="text-[13px] text-gray-600 dark:text-neutral-300 leading-snug">{entry.recipe}</p>
-                  </div>
-
-                  {entry.tool ? (
-                    <div className="rounded-2xl border border-gray-200/50 dark:border-white/[0.06] bg-gray-50/60 dark:bg-white/[0.02] p-2.5">
-                      <p className={`text-[10px] uppercase tracking-[0.16em] mb-0.5 font-semibold ${theme.sectionTone}`}>Tool</p>
-                      <p className="text-[13px] text-gray-600 dark:text-neutral-300 leading-snug">{entry.tool}</p>
-                    </div>
-                  ) : null}
-
-                  <div className="rounded-2xl border border-gray-200/50 dark:border-white/[0.06] bg-gray-50/60 dark:bg-white/[0.02] p-2.5">
-                    <p className={`text-[10px] uppercase tracking-[0.16em] mb-0.5 font-semibold ${theme.sectionTone}`}>Notes</p>
-                    <p className="text-[13px] text-gray-600 dark:text-neutral-300 leading-snug">{entry.notes}</p>
-                  </div>
-                </div>
-              </div>
-            </Card>
+              </header>
+              <dl>
+                <div><dt>Recipe</dt><dd>{entry.recipe}</dd></div>
+                {entry.tool && <div><dt>Tool</dt><dd>{entry.tool}</dd></div>}
+                <div><dt>Notes</dt><dd>{entry.notes}</dd></div>
+              </dl>
+            </article>
           );
         })}
       </div>
 
-      {/* Dismantling + non-craftable info */}
-      <Card className="mt-5 p-4 sm:p-5 rounded-3xl bg-amber-500/[0.07] border-amber-500/20 backdrop-blur-2xl shadow-[0_8px_30px_-12px_rgba(245,158,11,0.25)]">
+
+      <aside className="manual-note">
         <div className="flex items-start gap-3">
           <Hammer className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
-          <div className="space-y-2 text-sm text-gray-600 dark:text-neutral-300">
-            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-gray-900 dark:text-white">Dismantling &amp; non-craftable items</h2>
+          <div className="space-y-2 text-sm">
+            <h3 className="text-base sm:text-lg font-semibold tracking-tight">Dismantling &amp; non-craftable items</h3>
             <p>
               <span className="font-semibold">Pallets</span> dismantle with a Hatchet, Wood Axe, Firefighter Axe,
               Crowbar or Pickaxe — default yield is 6 Planks and 20 Nails.
@@ -375,14 +263,14 @@ export function BoomlayWiki() {
             </p>
           </div>
         </div>
-      </Card>
+      </aside>
 
       {/* Sources & Citations */}
-      <Card className="mt-4 p-4 sm:p-5 rounded-3xl bg-white/60 dark:bg-neutral-900/50 border-gray-200/60 dark:border-white/[0.07] backdrop-blur-2xl">
+      <aside className="manual-note">
         <div className="flex items-start gap-3">
           <ExternalLink className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
-          <div className="space-y-3 text-sm text-gray-600 dark:text-neutral-300 w-full">
-            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-gray-900 dark:text-white">Sources &amp; citations</h2>
+          <div className="space-y-3 text-sm w-full">
+            <h3 className="text-base sm:text-lg font-semibold tracking-tight">Sources &amp; citations</h3>
             <p>All crafting recipes and item details above are taken directly from the mod author&apos;s own pages:</p>
             <ul className="space-y-2 list-none">
               <li className="flex items-start gap-2">
@@ -445,15 +333,15 @@ export function BoomlayWiki() {
             </ul>
           </div>
         </div>
-      </Card>
+      </aside>
 
       {/* Legal disclaimer */}
-      <Card className="mt-4 p-3.5 sm:p-4 rounded-3xl bg-white/60 dark:bg-neutral-900/50 border-gray-200/60 dark:border-white/[0.07] backdrop-blur-2xl">
+      <aside className="manual-note">
         <div className="flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
-          <p className="text-xs text-gray-500 dark:text-neutral-400 leading-relaxed">
-            Community-made reference only. <span className="font-semibold text-gray-700 dark:text-neutral-300">BoomLay&apos;s Things</span> is created by{' '}
-            <span className="font-semibold text-gray-700 dark:text-neutral-300">BoomLay</span> and licensed under{' '}
+          <p className="text-xs leading-relaxed">
+            Community-made reference only. <strong>BoomLay&apos;s Things</strong> is created by{' '}
+            <strong>BoomLay</strong> and licensed under{' '}
             <Link
               className="text-amber-600 dark:text-amber-400 hover:underline"
               href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
@@ -466,7 +354,7 @@ export function BoomlayWiki() {
             respective owners. Rights holders can contact the CDN admin team for changes or removal.
           </p>
         </div>
-      </Card>
+      </aside>
     </>
   );
 }

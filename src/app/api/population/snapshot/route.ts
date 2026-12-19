@@ -46,6 +46,7 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
   const storeInfo = await getPopulationStoreInfo();
   const results = await Promise.allSettled(
     serverStatuses.map(async (server) => {
+      if (server.status === 'unknown') return null;
       const snapshot: PopulationSnapshot = {
         serverId: server.id,
         serverName: server.name,
@@ -61,11 +62,12 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
 
   const summary = results.map((r, i) => ({
     id: serverStatuses[i].id,
-    saved: r.status === 'fulfilled',
+    saved: r.status === 'fulfilled' && r.value !== null,
+    skipped: r.status === 'fulfilled' && r.value === null,
     reason: r.status === 'rejected' ? String((r as PromiseRejectedResult).reason) : undefined,
   }));
 
-  const failed = summary.filter((item) => !item.saved);
+  const failed = summary.filter((item) => !item.saved && !item.skipped);
   if (failed.length > 0) {
     return NextResponse.json(
       {

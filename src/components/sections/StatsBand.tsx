@@ -56,9 +56,9 @@ export function StatsBand() {
   const totalSlots = online.reduce((sum, s) => sum + (s.maxPlayers ?? 0), 0);
 
   const stats = [
-    { label: 'Servers Online', value: online.length || 8, icon: Server, accent: 'text-emerald-400' },
+    { label: 'Servers Online', value: online.length, icon: Server, accent: 'text-emerald-400' },
     { label: 'Survivors Live', value: totalPlayers, icon: Users, accent: 'text-red-400' },
-    { label: 'Network Slots', value: totalSlots || 480, icon: Radio, accent: 'text-amber-400' },
+    { label: 'Network Slots', value: totalSlots, icon: Radio, accent: 'text-amber-400' },
     { label: 'Uptime Watch', value: 24, suffix: '/7', icon: Activity, accent: 'text-sky-400' },
   ];
 

@@ -1,202 +1,265 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { useMemo } from 'react';
-import ServerCardTactical from '@/components/server/ServerCardTactical';
-import { ServerStatus } from '@/lib/servers'; // Importing shared type
-import { DISCORD_INVITE_URL } from '@/lib/links';
-import { DiscordLink } from '@/components/ui/DiscordLink';
-import { Badge } from '@/components/ui/Badge';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Search, Star } from 'lucide-react';
 import { usePolling } from '@/hooks/usePolling';
+import { getLauncherUrl, playStyle, getGameAddress, servers, type ServerStatus } from '@/lib/servers';
 
-export function ServerList() {
-  const [servers, setServers] = useState<ServerStatus[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+const mapNames = [...new Set(servers.map((server) => server.map))].sort();
+function climate(map: string) {
+  if (map === 'Namalsk' || map === 'Sakhal') return 'Cold';
+  return map === 'Nasdara' ? 'Desert' : 'Temperate';
+}
+
+const favoriteKey = 'cdn:favourite-servers';
+const statusLabels = {
+  online: 'Online',
+  restarting: 'Restarting',
+  offline: 'Offline',
+  unknown: 'Unverified',
+};
+
+export function ServerList({ preview = false }: { preview?: boolean }) {
+  const [live, setLive] = useState<Record<string, ServerStatus>>({});
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [requestState, setRequestState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [style, setStyle] = useState('');
+  const [terrain, setTerrain] = useState('');
+  const [preference, setPreference] = useState('PvE');
+  const [weather, setWeather] = useState('');
+  const [building, setBuilding] = useState('');
+  const helper = useRef<HTMLDetailsElement>(null);
+  const [map, setMap] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState({ message: '', revision: 0 });
+  const requestInProgress = useRef(false);
+  const initialMapApplied = useRef(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    if (preview || initialMapApplied.current) return;
+    initialMapApplied.current = true;
+    const requested = new URLSearchParams(window.location.search).get('map');
+    if (requested && mapNames.includes(requested)) setMap(requested);
+  }, [preview]);
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem('cdn:favourite-servers');
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        setFavoriteIds(parsed.filter((item): item is string => typeof item === 'string'));
+      const value: unknown = JSON.parse(localStorage.getItem(favoriteKey) ?? '[]');
+      if (Array.isArray(value)) {
+        setFavoriteIds(value.filter((id): id is string => typeof id === 'string'));
       }
     } catch {
-      // Keep default favorites state when local storage is unavailable.
+      // Favorites still work for this visit when storage is unavailable.
     }
+    return () => clearTimeout(copyTimer.current);
   }, []);
 
-  const toggleFavorite = (serverId: string) => {
-    setFavoriteIds((current) => {
-      const next = current.includes(serverId)
-        ? current.filter((id) => id !== serverId)
-        : [...current, serverId];
-
-      try {
-        window.localStorage.setItem('cdn:favourite-servers', JSON.stringify(next));
-      } catch {
-        // Ignore write failures (private mode / restricted browser environments).
-      }
-
-      return next;
-    });
-  };
-
-  const summary = useMemo(() => {
-    const online = servers.filter((server) => server.status === 'online');
-    const restarting = servers.filter((server) => server.status === 'restarting').length;
-    const offline = servers.filter((server) => server.status === 'offline').length;
-    const totalPlayers = online.reduce((total, server) => total + server.players, 0);
-    const mostPopulated = online.length > 0
-      ? [...online].sort((a, b) => b.players - a.players)[0]
-      : null;
-    const easyStart = online.length > 0
-      ? [...online]
-          .filter((server) => server.maxPlayers > 0)
-          .sort((a, b) => (a.players / a.maxPlayers) - (b.players / b.maxPlayers))[0]
-      : null;
-
-    return {
-      onlineCount: online.length,
-      restartingCount: restarting,
-      offlineCount: offline,
-      totalPlayers,
-      mostPopulated,
-      easyStart,
-    };
-  }, [servers]);
-
-  const sortedServers = useMemo(() => {
-    return [...servers].sort((a, b) => {
-      const aFav = favoriteIds.includes(a.id) ? 1 : 0;
-      const bFav = favoriteIds.includes(b.id) ? 1 : 0;
-      if (aFav !== bFav) return bFav - aFav;
-      if (a.status !== b.status) {
-        if (a.status === 'online') return -1;
-        if (b.status === 'online') return 1;
-      }
-      return b.players - a.players;
-    });
-  }, [servers, favoriteIds]);
-
-  const fetchServers = async () => {
+  usePolling(async () => {
+    if (requestInProgress.current) return;
+    requestInProgress.current = true;
     try {
       const response = await fetch('/api/servers');
-      if (!response.ok) throw new Error('API Error');
-      const data: ServerStatus[] = await response.json();
-      const fetchedAt = response.headers.get('x-server-fetched-at');
-      setServers(data);
-      if (fetchedAt) {
-        setLastUpdated(
-          new Intl.DateTimeFormat(undefined, {
-            hour: 'numeric',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: false,
-          }).format(new Date(Number(fetchedAt)))
-        );
-      }
-      setError(false);
-    } catch (err) {
-      console.error(err);
-      setError(true);
+      if (!response.ok) throw new Error('Server status unavailable');
+      const result: ServerStatus[] = await response.json();
+      setLive(Object.fromEntries(result.map((server) => [server.id, server])));
+      const timestamp = Number(response.headers.get('x-server-fetched-at'));
+      setUpdatedAt(timestamp > 0 && Number.isFinite(timestamp) ? timestamp : Date.now());
+      setRequestState('ready');
+    } catch {
+      setRequestState('error');
     } finally {
-      setLoading(false);
+      requestInProgress.current = false;
     }
-  };
+  }, 30_000);
 
-  usePolling(fetchServers, 30000);
-
-  if (loading && servers.length === 0) {
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 w-full animate-pulse">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="h-48 bg-gray-100 dark:bg-neutral-900/50 rounded-xl border border-gray-200 dark:border-neutral-800 relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent skew-x-12 animate-shimmer" />
-          </div>
-        ))}
-      </div>
-    );
+  function toggleFavorite(id: string) {
+    const next = favoriteIds.includes(id) ? favoriteIds.filter((favorite) => favorite !== id) : [...favoriteIds, id];
+    setFavoriteIds(next);
+    try {
+      localStorage.setItem(favoriteKey, JSON.stringify(next));
+    } catch {
+      // Favorites still work for this visit.
+    }
   }
 
-  if (error && servers.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-neutral-900/40 rounded-xl border border-red-900/30 text-center w-full">
-        <div className="text-red-500 mb-2 font-bold text-lg">Unable to load server status</div>
-        <p className="text-gray-500 dark:text-neutral-400">Please check our <DiscordLink href={DISCORD_INVITE_URL} className="text-red-400 hover:underline">Discord</DiscordLink> for live updates.</p>
-      </div>
-    );
+  async function copyAddress(id: string, name: string, address: string) {
+    function announce(message: string) {
+      setAnnouncement((previous) => ({ message, revision: previous.revision + 1 }));
+    }
+
+    try {
+      await navigator.clipboard.writeText(address);
+      clearTimeout(copyTimer.current);
+      setCopyFailedId(null);
+      setCopiedId(id);
+      announce(name + ' address copied. Paste it into Direct Connect in the DayZ launcher.');
+      copyTimer.current = setTimeout(() => setCopiedId(null), 2600);
+    } catch {
+      setCopiedId(null);
+      setCopyFailedId(id);
+      announce('Clipboard access failed. Select and copy ' + address + ' from the list.');
+    }
   }
+
+  const favoriteSet = new Set(favoriteIds);
+  const search = query.trim().toLowerCase();
+  const entries = servers.map((server) => ({
+    ...server,
+    address: getGameAddress(server),
+    status: live[server.id]?.status ?? 'unknown' as const,
+    live: live[server.id],
+  }));
+  const matching = entries.filter((server) =>
+    (!map || server.map === map) &&
+    (!style || (style === 'Beginner' ? server.id === 'chernarus-noob' : playStyle(server) === style)) &&
+    (!terrain || climate(server.map) === terrain) &&
+    (!favoritesOnly || favoriteSet.has(server.id)) &&
+    (!search || [server.name, server.live?.name, server.map, playStyle(server), server.buildingSystem, server.address].some((value) => value?.toLowerCase().includes(search))),
+  );
+  const online = matching.filter((server) => server.status === 'online');
+  const playerCount = online.reduce((total, server) => total + (server.live?.players ?? 0), 0);
+  const sorted = matching.sort((a, b) =>
+    Number(favoriteSet.has(b.id)) - Number(favoriteSet.has(a.id)) ||
+    Number(b.status === 'online') - Number(a.status === 'online') ||
+    (b.live?.players ?? 0) - (a.live?.players ?? 0),
+  );
+  const visible = preview ? sorted.slice(0, 3) : sorted;
+  const suggestions = entries.filter(server =>
+    preference === 'Beginner' ? server.id === 'chernarus-noob' : playStyle(server) === preference
+  ).map(server => ({
+    ...server,
+    score: Number(Boolean(weather) && climate(server.map) === weather) +
+      Number(Boolean(building) && server.buildingSystem === building),
+  })).sort((a,b) => b.score - a.score || Number(b.status === 'online') - Number(a.status === 'online') ||
+      (b.live?.players ?? 0) - (a.live?.players ?? 0));
+  const pick = suggestions[0];
 
   return (
-    <div className="w-full space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-emerald-300 dark:border-emerald-500/20 bg-emerald-100/80 dark:bg-emerald-500/10 p-3">
-          <p className="text-[11px] uppercase tracking-widest text-emerald-800 dark:text-emerald-200/80">Online</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">{summary.onlineCount}</p>
-        </div>
-        <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3">
-          <p className="text-[11px] uppercase tracking-widest text-amber-700 dark:text-amber-200/80">Restarting</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">{summary.restartingCount}</p>
-        </div>
-        <div className="rounded-xl border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-black/25 p-3">
-          <p className="text-[11px] uppercase tracking-widest text-gray-500 dark:text-neutral-400">Offline</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">{summary.offlineCount}</p>
-        </div>
-        <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 p-3">
-          <p className="text-[11px] uppercase tracking-widest text-sky-700 dark:text-sky-100/80">Players Online</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">{summary.totalPlayers}</p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {summary.mostPopulated && (
-          <Badge className="bg-red-500/12 dark:bg-red-500/20 text-red-700 dark:text-red-200 border border-red-500/35 hover:bg-red-500/20 dark:hover:bg-red-500/25">
-            Most Populated Right Now: {summary.mostPopulated.name}
-          </Badge>
-        )}
-        {summary.easyStart && (
-          <Badge className="bg-cyan-500/12 dark:bg-cyan-500/15 text-cyan-700 dark:text-cyan-100 border border-cyan-500/35 hover:bg-cyan-500/20 dark:hover:bg-cyan-500/25">
-            Low Population / Easy Start: {summary.easyStart.name}
-          </Badge>
-        )}
-      </div>
-
-      <div className="flex flex-col items-start md:items-end gap-2 w-full md:w-auto ml-auto">
-        <div className="flex items-center gap-2 text-green-700 dark:text-green-400">
-          <div className="relative flex items-center justify-center w-3 h-3 mr-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
+    <div className="v2-directory">
+      {!preview && (
+        <>
+        <details className="finder-quiz" ref={helper}>
+          <summary>Help me choose a server</summary>
+          <div className="v2-directory-filters">
+            <label>How do you play?
+              <select value={preference} onChange={e => setPreference(e.target.value)}>
+                <option value="PvE">Cooperate with players</option>
+                <option value="PvP">Fight other players</option>
+                <option value="Beginner">Learn the basics</option>
+                <option value="Hardcore">Hardcore survival</option>
+              </select>
+            </label>
+            <label>Preferred climate
+              <select value={weather} onChange={e => setWeather(e.target.value)}>
+                <option value="">Any climate</option><option>Cold</option><option>Desert</option><option>Temperate</option>
+              </select>
+            </label>
+            <label>Building system
+              <select value={building} onChange={e => setBuilding(e.target.value)}>
+                <option value="">Any system</option><option value="vanilla">Vanilla</option><option value="expansion">Expansion</option><option value="bbp">BBP</option>
+              </select>
+            </label>
           </div>
-          <span className="font-mono text-sm tracking-wider uppercase">Systems Operational</span>
+          {pick && <div className="finder-pick" aria-live="polite">
+            <div><strong>{pick.name}</strong> · {playStyle(pick)} · {climate(pick.map)} · {pick.buildingSystem || 'Building system unconfirmed'}
+              {pick.score < Number(!!weather)+Number(!!building) && <p>Closest match for your play style. Some preferences differ or are unconfirmed.</p>}
+            </div>
+            <button className="v2-button v2-button-secondary" onClick={() => {
+              setMap(''); setStyle(''); setTerrain(''); setFavoritesOnly(false); setQuery(pick.address);
+              if (helper.current) helper.current.open = false;
+              document.querySelector<HTMLInputElement>('.v2-search input')?.focus();
+            }}>Show this server</button>
+          </div>}
+        </details>
+        <p className="finder-tip">Open DZSA on a Windows PC or copy the address for Direct Connect.</p>
+        <div className="v2-directory-filters">
+          <label className="v2-search">
+            <Search size={18} aria-hidden="true" />
+            <span className="sr-only">Search servers</span>
+            <input type="search" placeholder="Search servers, maps, or addresses" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <select aria-label="Play style" value={style} onChange={e => setStyle(e.target.value)}>
+            <option value="">All styles</option>
+            <option>PvE</option><option>PvP</option><option>Hardcore</option><option value="Beginner">Beginner friendly</option>
+          </select>
+          <select aria-label="Climate" value={terrain} onChange={e => setTerrain(e.target.value)}>
+            <option value="">All climates</option>
+            <option>Cold</option><option>Desert</option><option>Temperate</option>
+          </select>
+          <select aria-label="Filter by map" value={map} onChange={(event) => setMap(event.target.value)}>
+            <option value="">All maps</option>
+            {mapNames.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <button type="button" className="v2-button v2-button-secondary" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>
+            <Star size={16} aria-hidden="true" /> Favorites
+          </button>
         </div>
-        <p className="text-gray-600 dark:text-neutral-500 text-sm font-mono">AUTO-REFRESH: 30s</p>
-        {lastUpdated && (
-          <p className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.18em] text-gray-600 dark:text-neutral-500">
-            Last status sweep {lastUpdated}
-          </p>
-        )}
+        </>
+      )}
+      <div className="v2-directory-summary">
+        <span>{preview ? entries.length : visible.length} {visible.length === 1 ? 'server' : 'servers'}</span>
+        {requestState === 'loading' && <span>Checking live status…</span>}
+        {requestState === 'ready' && matching.length > 0 && <span>
+          <i className="v2-status-dot" data-status={online.length ? 'online' : 'unknown'} />
+          {matching.every(s => s.status === 'unknown') ? 'Population unverified' :
+            <>{online.length} online · {playerCount} playing{matching.some(s => s.status === 'unknown') && ' · Partial data'}</>}
+        </span>}
+        {requestState === 'error' && <span>{updatedAt ? 'Showing last checked status' : 'Live status unavailable'}</span>}
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 w-full">
-        {sortedServers.map((server) => (
-          <ServerCardTactical 
-            key={server.id}
-            serverId={server.id}
-            name={server.name}
-            map={server.map}
-            players={server.players}
-            maxPlayers={server.maxPlayers}
-            status={server.status}
-            ping={server.ping}
-            connect={server.connect}
-            isFavorite={favoriteIds.includes(server.id)}
-            onToggleFavorite={toggleFavorite}
-          />
-        ))}
-      </div>
+      {visible.length ? (
+        <ul className="v2-server-list" aria-label="DayZ servers">
+          {visible.map((server) => {
+            const favorite = favoriteSet.has(server.id);
+            const copied = copiedId === server.id;
+            const liveStatus = server.live;
+            const showPlayers = server.status === 'online' && liveStatus;
+            return (
+              <li key={server.id} className="v2-server-row">
+                <div className="v2-server-identity">
+                  <strong>{server.name}</strong>
+                  <span>{server.map} · {playStyle(server)}{server.id === 'chernarus-noob' ? ' · Beginner' : ''}</span>
+                  {!preview && <span className="finder-system">{server.buildingSystem && (server.buildingSystem === 'bbp' ? 'BBP' : server.buildingSystem) + ' building · '}<a href={'/features?server='+server.id+'#mod-inventory'}>Mods</a></span>}
+                </div>
+                <span className="v2-status"><i className="v2-status-dot" data-status={server.status} />{statusLabels[server.status]}</span>
+                <span className="v2-player-count">{showPlayers ? (
+                  <><strong>{liveStatus.players}{liveStatus.maxPlayers > 0 ? ' / ' + liveStatus.maxPlayers : ''}</strong> players</>
+                ) : '—'}</span>
+                <div className="v2-server-connect">
+                  <code>{server.address}</code>
+                  <a href={getLauncherUrl(server)} className="v2-button v2-button-primary finder-join" aria-label={'Join ' + server.name + ' via DZSA'} target="_blank" rel="noopener noreferrer">DZSA ↗</a>
+                  <button type="button" className="v2-button v2-button-secondary v2-copy" onClick={() => copyAddress(server.id, server.name, server.address)} aria-label={'Copy address for ' + server.name}>
+                    {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                  </button>
+                  {!preview && (
+                    <button type="button" className="v2-icon-button v2-favorite" onClick={() => toggleFavorite(server.id)} aria-label={'Favorite ' + server.name} aria-pressed={favorite}>
+                      <Star size={18} aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
+                    </button>
+                  )}
+                </div>
+                {copied && <p className="v2-copy-help">Paste the address into DayZ Launcher → Direct Connect. <a href="/dayz-error-codes">Connection help</a></p>}
+                {copyFailedId === server.id && <p className="v2-copy-help">Clipboard access failed. Select and copy the address manually.</p>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="v2-list-note">
+          <p>{favoritesOnly && !favoriteIds.length ? 'Star a server to save it here.' : 'No servers match these filters.'}</p>
+          <button className="v2-text-link" type="button" onClick={() => { setQuery(''); setMap(''); setStyle(''); setTerrain(''); setFavoritesOnly(false); }}>Clear filters</button>
+        </div>
+      )}
+      <p className="sr-only v2-directory-feedback" role="status">
+        {announcement.message && <span key={announcement.revision}>{announcement.message}</span>}
+      </p>
+      {!preview && updatedAt && (
+        <p className="v2-directory-updated">Last checked <time dateTime={new Date(updatedAt).toISOString()}>{new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></p>
+      )}
     </div>
   );
 }

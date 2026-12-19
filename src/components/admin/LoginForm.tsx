@@ -43,12 +43,12 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
     };
 
     return (
-        <div className="max-w-md bg-white/70 dark:bg-neutral-900/50 border border-gray-200/60 dark:border-white/[0.07] rounded-3xl backdrop-blur-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_34px_-14px_rgba(0,0,0,0.24)] dark:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.5)] p-8">
-            <h2 className="text-2xl font-bold mb-6">Admin Login</h2>
+        <div className="admin-login-card">
+            <h2>Sign in</h2>
 
             {error && (
-                <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-2 text-red-400">
-                    <AlertCircle className="w-4 h-4" />
+                <div role="alert" className="admin-error">
+                    <AlertCircle className="w-4 h-4" aria-hidden="true" />
                     {error}
                 </div>
             )}
@@ -61,6 +61,7 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
                     <input
                         id="password"
                         type="password"
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter admin password"

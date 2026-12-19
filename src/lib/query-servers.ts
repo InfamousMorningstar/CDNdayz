@@ -10,7 +10,7 @@
  */
 
 import { GameDig } from 'gamedig';
-import { servers, ServerConfig, ServerStatus } from '@/lib/servers';
+import { getGameAddress, servers, ServerConfig, ServerStatus } from '@/lib/servers';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -86,45 +86,17 @@ function extractMaxPlayers(state: any): number {
   return candidates.length > 0 ? Math.max(...candidates) : 0;
 }
 
-// ── Per-server restart tracking (module-level, shared across routes) ───────
-
-const offlineStartTimes = new Map<string, number>();
-const RESTART_WINDOW = 5 * 60 * 1000; // 5 minutes
-
-// ── Core query ─────────────────────────────────────────────────────────────
-
-/**
- * Query a single server via GameDig. Returns a ServerStatus object.
- * Never throws — offline/error state is returned as status 'offline' or 'restarting'.
- */
 export async function queryServer(server: ServerConfig): Promise<ServerStatus> {
   try {
-    let state;
-    try {
-      state = await GameDig.query({
-        type: server.type as any,
-        host: server.host,
-        port: server.port,
-        maxAttempts: 2,
-        socketTimeout: 2000,
-      } as any);
-    } catch (initialError) {
-      // Fallback: try the game port directly
-      if (server.port !== server.gamePort) {
-        state = await GameDig.query({
-          type: server.type as any,
-          host: server.host,
-          port: server.gamePort,
-          maxAttempts: 2,
-          socketTimeout: 2000,
-        } as any);
-      } else {
-        throw initialError;
-      }
-    }
+    const state = await GameDig.query({
+      type: server.type,
+      host: server.host,
+      port: server.port,
+      givenPortOnly: true,
+      maxRetries: 2,
+      socketTimeout: 2000,
+    });
 
-    // Online — clear any offline tracking
-    offlineStartTimes.delete(server.id);
 
     return {
       id: server.id,
@@ -133,7 +105,7 @@ export async function queryServer(server: ServerConfig): Promise<ServerStatus> {
       players: extractPlayers(state),
       maxPlayers: extractMaxPlayers(state),
       ping: state.ping,
-      connect: `${server.host}:${server.gamePort || server.port}`,
+      connect: getGameAddress(server),
       status: 'online',
     };
   } catch (error) {
@@ -142,17 +114,6 @@ export async function queryServer(server: ServerConfig): Promise<ServerStatus> {
       error instanceof Error ? error.message : error,
     );
 
-    const now = Date.now();
-    let status: 'offline' | 'restarting' = 'offline';
-
-    if (!offlineStartTimes.has(server.id)) {
-      offlineStartTimes.set(server.id, now);
-      status = 'restarting';
-    } else {
-      const downTime = now - (offlineStartTimes.get(server.id) ?? now);
-      status = downTime < RESTART_WINDOW ? 'restarting' : 'offline';
-    }
-
     return {
       id: server.id,
       name: server.name,
@@ -160,8 +121,8 @@ export async function queryServer(server: ServerConfig): Promise<ServerStatus> {
       players: 0,
       maxPlayers: 0,
       ping: 0,
-      connect: `${server.host}:${server.gamePort || server.port}`,
-      status,
+      connect: getGameAddress(server),
+      status: 'unknown',
     };
   }
 }

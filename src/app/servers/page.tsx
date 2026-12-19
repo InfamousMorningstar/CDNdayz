@@ -1,53 +1,46 @@
-import { ServerList } from '@/components/server/ServerList';
-import { Metadata } from 'next';
-import { CinematicBackground } from '@/components/features/CinematicBackground';
-import { Badge } from '@/components/ui/Badge';
+import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
-import { ServerIntelligence } from '@/components/intelligence/ServerIntelligence';
+import { ArrowDown, ArrowRight, Radio } from 'lucide-react';
+import { ServerWorkspace } from '@/components/server/ServerWorkspace';
+import { DepthScene } from '@/components/motion/DepthScene';
+import { servers } from '@/lib/servers';
 
 export const metadata: Metadata = {
-  title: 'Servers | CDN - DayZ PvE Network',
-  description: 'View the status, player count, and details of all our active DayZ PvE servers.',
+  title: 'Servers | CDN DayZ',
+  description: 'Browse CDN DayZ servers, find your favorites, and copy a direct-connect address.',
 };
 
 export default function ServersPage() {
   return (
-    <CinematicBackground backgroundImageSrc="/Images/2.jpg">
-      <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-20 container mx-auto px-4 sm:px-6 relative z-10">
-        <div className="flex flex-col items-center text-center mb-10 sm:mb-12">
-          <Badge variant="outline" className="mb-4 border-red-500/35 text-red-700 dark:text-red-400 bg-red-500/12 dark:bg-red-900/10 backdrop-blur-sm px-4 py-1">
-            Live Network
-          </Badge>
-          <h1 className="text-3xl sm:text-4xl md:text-6xl font-heading font-bold text-gray-900 dark:text-white mb-4">
-            Server Network <span className="text-red-500">Intelligence</span>
-          </h1>
-          <p className="text-gray-600 dark:text-neutral-400 max-w-xl text-base sm:text-lg mb-5">
-            Monitor live status, player patterns, and map activity with data-backed intelligence across the full network.
-          </p>
-          <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 max-w-xl w-full">
-            <p className="text-sm md:text-base text-red-700 dark:text-red-100 font-semibold leading-relaxed">
-              ⚠ HC Servers: No Donation Items/Gear | Raiding enabled | Territories = PvP zones
-            </p>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">
-            <Link
-              href="/new-player"
-              className="px-4 py-2 rounded-full border border-gray-200 dark:border-white/10 bg-white/80 dark:bg-black/30 text-gray-700 dark:text-neutral-200 hover:text-gray-900 dark:hover:text-white hover:border-red-500/40 transition-colors"
-            >
-              New here? New Player Guide
-            </Link>
-            <Link
-              href="/store"
-              className="px-4 py-2 rounded-full border border-gray-200 dark:border-white/10 bg-white/80 dark:bg-black/30 text-gray-700 dark:text-neutral-200 hover:text-gray-900 dark:hover:text-white hover:border-amber-500/40 transition-colors"
-            >
-              Donation FAQ & Store
-            </Link>
+    <div className="v2-shell v2-server-page directory-design" data-page-design="servers">
+      <header className="directory-masthead">
+        <div className="directory-copy">
+          <h1>Find your server.</h1>
+          <p>Filter by play style, map and climate. See who’s online and join through DZSA or DayZ Launcher.</p>
+          <div>
+            <a href="#server-directory" className="v2-button v2-button-primary">Find a match <ArrowDown size={16} aria-hidden="true" /></a>
+            <Link href="/new-player" className="v2-text-link">New player guide <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </div>
-
-        <ServerIntelligence />
-        <ServerList />
+        <DepthScene className="directory-scene">
+          <div className="directory-frame">
+            <Image src="/Images/namalsk-v2.webp" alt="" fill sizes="(max-width: 740px) 90vw, 575px" unoptimized preload />
+          </div>
+          <div className="directory-plaque">
+            <span><Radio size={16} aria-hidden="true" /> CDN Network</span>
+            <strong>{servers.length} servers</strong>
+          </div>
+        </DepthScene>
+      </header>
+      <div id="server-directory">
+        <ServerWorkspace />
       </div>
-    </CinematicBackground>
+      <aside className="v2-server-note">
+        <strong>Playing Hardcore?</strong>
+        <span>Check the rules for territory PvP, raiding, and donation items.</span>
+        <Link href="/rules" className="v2-text-link">Read the rules <ArrowRight size={16} aria-hidden="true" /></Link>
+      </aside>
+    </div>
   );
 }

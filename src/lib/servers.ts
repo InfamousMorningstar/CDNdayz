@@ -1,13 +1,17 @@
-// src/lib/servers.ts
+type BuildingSystem = 'expansion' | 'bbp' | 'vanilla';
 
-export interface ServerConfig {
+interface ServerEntry {
   id: string;
   name: string;
   map: string;
   host: string;
-  port: number; // Query Port (Game Port + 1)
-  gamePort: number; // Game Port (for connection)
-  type: string; // e.g. 'dayz'
+  gamePort: number;
+  buildingSystem?: BuildingSystem;
+}
+
+export interface ServerConfig extends ServerEntry {
+  port: number; // Query port
+  type: 'dayz';
 }
 
 export interface ServerStatus {
@@ -18,125 +22,46 @@ export interface ServerStatus {
   maxPlayers: number;
   ping: number;
   connect: string;
-  status: 'online' | 'offline' | 'restarting';
+  status: 'online' | 'offline' | 'restarting' | 'unknown';
 }
 
-export const servers: ServerConfig[] = [
-  {
-    id: "banov-scifi",
-    name: "CDN Banov SciFi",
-    map: "Banov",
-    host: "99.199.82.20",
-    port: 2412,
-    gamePort: 2411,
-    type: "dayz"
-  },
-  {
-    id: "chernarus-hardcore",
-    name: "CDN Chernarus Hardcore",
-    map: "Chernarus",
-    host: "65.7.2.44",
-    port: 2411,
-    gamePort: 2410,
-    type: "dayz"
-  },
-  {
-    id: "livonia-snow",
-    name: "CDN Livonia Snow Hardcore",
-    map: "Livonia",
-    host: "65.7.2.44",
-    port: 2407,
-    gamePort: 2406,
-    type: "dayz"
-  },
-  {
-    id: "banov-modded",
-    name: "CDN Banov Modded",
-    map: "Banov",
-    host: "99.199.82.20",
-    port: 2423,
-    gamePort: 2422,
-    type: "dayz"
-  },
-  {
-    id: "bitterroot",
-    name: "CDN Bitterroot Modded",
-    map: "Bitterroot",
-    host: "99.199.82.20",
-    port: 2433,
-    gamePort: 2432,
-    type: "dayz"
-  },
-  {
-    id: "chernarus-modded",
-    name: "CDN Chernarus Modded",
-    map: "Chernarus",
-    host: "99.199.82.20",
-    port: 2567,
-    gamePort: 2566,
-    type: "dayz"
-  },
-  {
-    id: "chernarus-noob",
-    name: "CDN Chernarus Noob Friendly (99.199.82.20)",
-    map: "Chernarus",
-    host: "99.199.82.20",
-    port: 2493,
-    gamePort: 2492,
-    type: "dayz"
-  },
-  {
-    id: "deerisle",
-    name: "CDN Deer Isle Modded",
-    map: "Deer Isle",
-    host: "99.199.82.20",
-    port: 2453,
-    gamePort: 2452,
-    type: "dayz"
-  },
-  {
-    id: "livonia-modded",
-    name: "CDN Livonia Modded",
-    map: "Livonia",
-    host: "99.199.82.20",
-    port: 2483,
-    gamePort: 2482,
-    type: "dayz"
-  },
-  {
-    id: "sakhal",
-    name: "CDN Sakhal Modded",
-    map: "Sakhal",
-    host: "99.199.82.20",
-    port: 2513,
-    gamePort: 2512,
-    type: "dayz"
-  },
-  {
-    id: "namalsk",
-    name: "CDN Namalsk Modded",
-    map: "Namalsk",
-    host: "99.199.82.20",
-    port: 2523,
-    gamePort: 2522,
-    type: "dayz"
-  },
-  {
-    id: "takistan-pvp",
-    name: "CDN Takistan PvP",
-    map: "Takistan",
-    host: "65.7.2.44",
-    port: 2523,
-    gamePort: 2522,
-    type: "dayz"
-  },
-  {
-    id: "walking-dead",
-    name: "CDN Walking Dead Hardcore",
-    map: "Hashima",
-    host: "99.199.82.20",
-    port: 2534,
-    gamePort: 2533,
-    type: "dayz"
-  }
+const dayzBox = '75.154.253.233';
+const dayzServerMain = '65.7.2.44';
+
+const roster: ServerEntry[] = [
+  { id: 'chernarus-modded', name: 'ChernarusCDN', map: 'Chernarus', host: dayzBox, gamePort: 2566, buildingSystem: 'vanilla' },
+  { id: 'namalsk', name: 'Namalsk', map: 'Namalsk', host: dayzBox, gamePort: 2522, buildingSystem: 'vanilla' },
+  { id: 'chernarus-noob', name: 'CDN-ChernarusNoob', map: 'Chernarus', host: dayzBox, gamePort: 2492, buildingSystem: 'expansion' },
+  { id: 'livonia-modded', name: 'CDN-Livonia', map: 'Livonia', host: dayzBox, gamePort: 2482, buildingSystem: 'vanilla' },
+  { id: 'sakhal', name: 'CDN-Sakhal', map: 'Sakhal', host: dayzBox, gamePort: 2512, buildingSystem: 'expansion' },
+  { id: 'bitterroot', name: 'Bitterroot', map: 'Bitterroot', host: dayzBox, gamePort: 2432, buildingSystem: 'expansion' },
+  { id: 'banov-modded', name: 'CDN-Banov', map: 'Banov', host: dayzBox, gamePort: 2422, buildingSystem: 'vanilla' },
+  { id: 'deerisle', name: 'Deerisle', map: 'Deer Isle', host: dayzServerMain, gamePort: 2430, buildingSystem: 'expansion' },
+  { id: 'walking-dead', name: 'HardCore-Hashima', map: 'Hashima', host: dayzServerMain, gamePort: 2460, buildingSystem: 'bbp' },
+  { id: 'nasdara-pve', name: 'NasdaraPve', map: 'Nasdara', host: dayzServerMain, gamePort: 2480 },
+  { id: 'nasdara-pvp', name: 'NasdaraPvp', map: 'Nasdara', host: dayzServerMain, gamePort: 2470 },
 ];
+
+export const servers: ServerConfig[] = roster.map((server) => ({
+  ...server,
+  port: server.gamePort + 1,
+  type: 'dayz',
+}));
+
+export function playStyle(server: ServerConfig) {
+  if (server.id === 'nasdara-pvp') return 'PvP';
+  if (server.id === 'walking-dead') return 'Hardcore';
+  return 'PvE';
+}
+
+export function getLauncherUrl(server: ServerConfig) {
+  return 'https://join.dayzsalauncher.com/' + server.host + ':' + server.port;
+}
+
+export function getGameAddress(server: ServerConfig): string {
+  return `${server.host}:${server.gamePort}`;
+}
+
+export function getBuildingServerNames(system: BuildingSystem): string[] {
+  return servers.filter((server) => server.buildingSystem === system).map((server) => server.name);
+}

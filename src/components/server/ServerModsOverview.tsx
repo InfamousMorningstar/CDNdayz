@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useState } from 'react';
-import { Badge } from '@/components/ui/Badge';
-import { Card } from '@/components/ui/Card';
-import { Layers, ListChecks, Search, ShieldCheck } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, ChevronDown, ListChecks, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { usePolling } from '@/hooks/usePolling';
+import { servers } from '@/lib/servers';
 
 interface ServerModRecord {
   id: string;
@@ -29,6 +28,8 @@ export function ServerModsOverview() {
   const [searchTerm, setSearchTerm] = useState('');
   const [serverFilter, setServerFilter] = useState<string>('all');
 
+  const initialFilterApplied = useRef(false);
+
   const fetchMods = async () => {
     try {
       const response = await fetch('/api/server-mods');
@@ -37,6 +38,15 @@ export function ServerModsOverview() {
       }
 
       const data = (await response.json()) as ServerModRecord[];
+      if (!initialFilterApplied.current) {
+        const id = new URLSearchParams(window.location.search).get('server');
+        const server = data.find(item => item.id === id);
+        if (server) {
+          setServerFilter(server.serverName);
+          setOpenRecordId(server.id);
+        }
+        initialFilterApplied.current = true;
+      }
       setRecords(data);
       setError(null);
     } catch (err) {
@@ -87,203 +97,103 @@ export function ServerModsOverview() {
   };
 
   return (
-    <section aria-labelledby="server-mods-heading" className="mt-12 sm:mt-16">
-      <div className="mb-8">
-        <Badge variant="outline" className="mb-3 border-red-500/30 text-red-300 bg-red-500/10">
-          <Layers className="w-3 h-3 mr-2" />
-          Verified Mod Inventory
-        </Badge>
-        <h2 id="server-mods-heading" className="text-2xl sm:text-3xl md:text-4xl text-gray-900 dark:text-white font-heading font-bold mb-3">
-          Server <span className="text-red-500">Mods</span>
-        </h2>
-        <p className="text-gray-500 dark:text-neutral-400 max-w-3xl">
-          Live launcher data. This section pulls directly from the same DayZSA query source used by launcher server checks, so mod counts and mod names are not hand-written.
-        </p>
-        <div className="mt-4 inline-flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs sm:text-sm text-amber-700 dark:text-amber-100 max-w-3xl">
-          <span className="mt-0.5 text-amber-300">⚠</span>
-          <p>
-            This server cluster runs a modified DayZ setup, so mechanics, client performance, and overall stability may differ from vanilla.
-          </p>
-        </div>
+    <section id="mod-inventory" aria-labelledby="server-mods-heading" className="mod-inventory">
+      <header className="mod-inventory-heading">
+        <h2 id="server-mods-heading">Launcher inventory</h2>
+        <p>Search server names, maps, mod names, or Steam Workshop IDs.</p>
+      </header>
+
+      <div className="mod-inventory-controls">
+        <label className="mod-inventory-search">
+          <Search size={19} aria-hidden="true" />
+          <input type="search" placeholder="Search server mods" aria-label="Search server mods" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
+        </label>
+        <select value={serverFilter} onChange={(event) => setServerFilter(event.target.value)} aria-label="Filter mods by server">
+          <option value="all">All servers</option>
+          {serverOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
       </div>
 
-      <Card className="p-4 sm:p-6 bg-white/80 dark:bg-neutral-900/50 border-gray-200 dark:border-neutral-800 mb-8">
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 mb-4">
-          <label className="relative block">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
-            <input
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search mods, Workshop IDs, or server names"
-              className="w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-black/30 pl-9 pr-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-red-500/40"
-              aria-label="Search server mods"
-            />
-          </label>
-
-          <select
-            value={serverFilter}
-            onChange={(event) => setServerFilter(event.target.value)}
-            className="rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-black/30 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500/40"
-            aria-label="Filter mods by server"
-          >
-            <option value="all">All Servers</option>
-            {serverOptions.map((serverName) => (
-              <option key={serverName} value={serverName}>
-                {serverName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4 text-gray-900 dark:text-white">
-          <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-green-400" />
-            <h3 className="font-bold tracking-wide uppercase text-sm text-gray-900 dark:text-white">Verification Status</h3>
-          </div>
-          <Badge variant="outline" className="border-gray-200 dark:border-white/10 text-gray-600 dark:text-neutral-300 bg-gray-100 dark:bg-white/5">
-            {verifiedCount} / {records.length || 12} servers verified
-          </Badge>
-        </div>
-
-        <div className="mb-4 text-xs text-gray-400 dark:text-neutral-500">
-          Total mods across verified servers: <span className="text-gray-700 dark:text-neutral-300 font-semibold">{totalModsAcrossServers}</span>
-        </div>
-        <div className="mb-4 text-xs text-gray-400 dark:text-neutral-500">
-          Showing <span className="text-gray-700 dark:text-neutral-300 font-semibold">{filteredRecords.length}</span> of <span className="text-gray-700 dark:text-neutral-300 font-semibold">{records.length}</span> servers
-        </div>
-
-        {loading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-36 rounded-lg border border-white/10 bg-black/20 animate-pulse" />
-            ))}
-          </div>
-        )}
-
-        {error && !loading && (
-          <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
-            {error}
-          </div>
-        )}
-
-        {!loading && !error && (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {filteredRecords.map((record) => {
-            const isVerified = record.modCount !== null;
-            const previewMods = record.mods.slice(0, 4);
-            const isOpen = openRecordId === record.id;
-
-            return (
-              <article
-                key={record.id}
-                onClick={() => toggleRecord(record.id)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    toggleRecord(record.id);
-                  }
-                }}
-                className={`rounded-lg border text-left p-4 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/80 ${
-                  isOpen
-                    ? 'border-red-500/40 bg-red-500/5'
-                    : 'border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/20 hover:border-gray-400 dark:hover:border-white/30'
-                }`}
-                aria-expanded={isOpen}
-                role="button"
-                tabIndex={0}
-              >
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div>
-                    <p className="text-gray-900 dark:text-white font-semibold text-sm leading-tight">{record.serverName}</p>
-                    <p className="text-gray-400 dark:text-neutral-500 text-[11px] uppercase tracking-widest mt-1">{record.map}</p>
-                  </div>
-                  <span
-                    className={`inline-flex h-6 items-center justify-center whitespace-nowrap rounded-md border px-2.5 text-[10px] font-semibold leading-none ${
-                      isVerified
-                        ? 'border-green-500/30 text-green-300 bg-green-500/10'
-                        : 'border-amber-500/30 text-amber-300 bg-amber-500/10'
-                    }`}
-                  >
-                    {isVerified ? 'Verified' : 'Pending'}
-                  </span>
-                </div>
-
-                <div className="text-sm text-gray-700 dark:text-neutral-200 mb-1">
-                  Mods: <span className="font-bold text-gray-900 dark:text-white">{isVerified ? record.modCount : 'Unknown'}</span>
-                </div>
-
-                {!isOpen && previewMods.length > 0 && (
-                  <div className="mb-2 space-y-1">
-                    {previewMods.map((mod) => (
-                      <p key={mod.steamWorkshopId || mod.name} className="text-xs text-gray-500 dark:text-neutral-400 truncate">
-                        {mod.name}
-                      </p>
-                    ))}
-                    {record.mods.length > previewMods.length && (
-                      <p className="text-xs text-gray-400 dark:text-neutral-500">+{record.mods.length - previewMods.length} more</p>
-                    )}
-                  </div>
-                )}
-
-                {isOpen && (
-                  <div className="mt-3 border-t border-white/10 pt-3">
-                    <p className="text-[11px] uppercase tracking-wider text-gray-400 dark:text-neutral-500 mb-2">All mods</p>
-                    {record.mods.length === 0 && (
-                      <p className="text-xs text-gray-400 dark:text-neutral-500">No mod list returned yet for this server.</p>
-                    )}
-                    {record.mods.length > 0 && (
-                      <div className="space-y-2 max-h-64 overflow-auto pr-1">
-                        {record.mods.map((mod, index) => {
-                          const workshopHref = mod.steamWorkshopId
-                            ? `https://steamcommunity.com/sharedfiles/filedetails/?id=${mod.steamWorkshopId}`
-                            : null;
-
-                          return (
-                            <div key={`${mod.steamWorkshopId || mod.name}-${index}`} className="rounded border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 p-2">
-                              <p className="text-xs text-gray-900 dark:text-white leading-snug">{mod.name}</p>
-                              {mod.steamWorkshopId && (
-                                <a
-                                  href={workshopHref!}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] text-red-600 dark:text-red-300 hover:text-red-700 dark:hover:text-red-200 transition-colors"
-                                  onClick={(event) => event.stopPropagation()}
-                                >
-                                  Open Workshop ({mod.steamWorkshopId})
-                                </a>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <p className="text-xs text-gray-400 dark:text-neutral-500 mt-3 break-all">Endpoint: {record.endpoint}</p>
-                    <p className="text-xs text-gray-400 dark:text-neutral-500 mt-1 break-all">Source: {record.source}</p>
-                    {record.lastVerified && <p className="text-xs text-gray-400 dark:text-neutral-500 mt-1 break-all">Verified: {record.lastVerified}</p>}
-                    {record.error && <p className="text-xs text-amber-300 mt-2">{record.error}</p>}
-                  </div>
-                )}
-              </article>
-              );
-            })}
-            </div>
-            {filteredRecords.length === 0 && (
-              <div className="rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/20 p-4 text-sm text-gray-500 dark:text-neutral-400">
-                No mod records matched this search/filter. Try a different server filter or a shorter search term.
-              </div>
-            )}
-          </>
-        )}
-      </Card>
-
-      <div className="mt-6 flex items-start gap-2 text-gray-400 dark:text-neutral-500 text-xs">
-        <ListChecks className="w-4 h-4 mt-0.5" />
-        <p>
-          Data updates every 60 seconds from the DayZSA query endpoint. If a server is unreachable, it is marked pending until the next successful query.
-        </p>
+      <div className="mod-inventory-summary" aria-live="polite">
+        <span><ShieldCheck size={16} aria-hidden="true" /> {verifiedCount} of {servers.length} servers verified</span>
+        <span>{totalModsAcrossServers} mods across verified servers</span>
+        {!loading && !error && <span>Showing {filteredRecords.length} of {records.length} servers</span>}
       </div>
+
+      {loading && <p className="mod-inventory-message" role="status">Looking up launcher inventories…</p>}
+      {!loading && error && <p className="mod-inventory-message" role="alert">{error}</p>}
+      {!loading && !error && filteredRecords.length === 0 && (
+        <p className="mod-inventory-message">No servers match. Try changing the server filter or shortening your search.</p>
+      )}
+
+      {!loading && !error && filteredRecords.length > 0 && (
+        <div className="mod-inventory-list">
+          {filteredRecords.map((record) => (
+            <ModInventoryRow key={record.id} record={record} open={openRecordId === record.id} onToggle={() => toggleRecord(record.id)} />
+          ))}
+        </div>
+      )}
+
+      <footer className="mod-inventory-notes">
+        <p><ListChecks size={17} aria-hidden="true" /> The inventory checks the DayZSA Launcher about every five minutes. Unreachable servers show as pending until the next successful query.</p>
+        <p><TriangleAlert size={17} aria-hidden="true" /> Mods can affect gameplay mechanics, client performance, and stability.</p>
+      </footer>
     </section>
+  );
+}
+
+function ModInventoryRow({ record, open, onToggle }: { record: ServerModRecord; open: boolean; onToggle: () => void }) {
+  const isVerified = record.modCount !== null;
+  const previewMods = record.mods.slice(0, 4);
+  const moreMods = record.mods.length - previewMods.length;
+  const panelId = 'mod-record-' + record.id;
+
+  return (
+    <article className="mod-record">
+      <h3>
+        <button className="mod-record-toggle" type="button" onClick={onToggle} aria-controls={panelId} aria-expanded={open}>
+          <span className="mod-record-title">
+            <strong>{record.serverName}</strong>
+            <small>{record.map}</small>
+          </span>
+          <span className="mod-record-status" data-verified={isVerified}>{isVerified ? 'Verified' : 'Pending'}</span>
+          <span className="mod-record-count">{isVerified ? record.modCount + ' mods' : 'Unknown'}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+      </h3>
+
+      {!open && previewMods.length > 0 && (
+        <p className="mod-record-preview">
+          {previewMods.map((mod) => mod.name).join(', ')}
+          {moreMods > 0 && <span>, +{moreMods} more</span>}
+        </p>
+      )}
+
+      <div className="mod-record-details" id={panelId} hidden={!open}>
+        <h4>All mods</h4>
+        {record.mods.length === 0 ? <p>No mod list returned for this server.</p> : (
+          <ul className="mod-record-workshop">
+            {record.mods.map((mod, index) => (
+              <li key={(mod.steamWorkshopId || mod.name) + '-' + index}>
+                <span>{mod.name}</span>
+                {mod.steamWorkshopId && (
+                  <a href={'https://steamcommunity.com/sharedfiles/filedetails/?id=' + mod.steamWorkshopId} target="_blank" rel="noopener noreferrer">
+                    Workshop <span>{mod.steamWorkshopId}</span> <ArrowUpRight size={13} aria-hidden="true" />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <dl className="mod-record-meta">
+          <div><dt>Connect to</dt><dd><code>{record.endpoint}</code></dd></div>
+          <div><dt>Source</dt><dd>{record.source}</dd></div>
+          {record.lastVerified && (
+            <div><dt>{isVerified ? 'Verified' : 'Checked'}</dt><dd><time dateTime={record.lastVerified}>{record.lastVerified}</time></dd></div>
+          )}
+        </dl>
+        {record.error && <p className="mod-record-error">{record.error}</p>}
+      </div>
+    </article>
   );
 }

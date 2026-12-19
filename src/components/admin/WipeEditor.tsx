@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 
 export type WipeDates = {
     nextWipeWindow: string;
+    windowEndsOn?: string;
     wipeCycleMonths: number;
     estimatedDaysUntilWipe: number;
     lastWipeDate: string;
@@ -24,6 +25,7 @@ export default function WipeEditor({ token }: WipeEditorProps) {
     const [errorMsg, setErrorMsg] = useState('');
 
     // Form fields
+    const [windowEndsOn, setWindowEndsOn] = useState('');
     const [nextWipeWindow, setNextWipeWindow] = useState('');
     const [wipeCycleMonths, setWipeCycleMonths] = useState('4');
     const [estimatedDaysUntilWipe, setEstimatedDaysUntilWipe] = useState('120');
@@ -43,6 +45,7 @@ export default function WipeEditor({ token }: WipeEditorProps) {
             const data = await response.json();
             setWipeDates(data);
             setNextWipeWindow(data.nextWipeWindow);
+            setWindowEndsOn(data.windowEndsOn || '');
             setWipeCycleMonths(data.wipeCycleMonths);
             setEstimatedDaysUntilWipe(data.estimatedDaysUntilWipe);
             setLastWipeDate(data.lastWipeDate);
@@ -63,6 +66,7 @@ export default function WipeEditor({ token }: WipeEditorProps) {
 
         const updatedWipeDates: WipeDates = {
             nextWipeWindow: nextWipeWindow.trim(),
+            windowEndsOn,
             wipeCycleMonths: parseInt(wipeCycleMonths) || 4,
             estimatedDaysUntilWipe: parseInt(estimatedDaysUntilWipe) || 120,
             lastWipeDate: lastWipeDate.trim(),
@@ -160,13 +164,17 @@ export default function WipeEditor({ token }: WipeEditorProps) {
                         </label>
                         <input
                             type="text"
-                            placeholder="e.g., First Week of April 2026"
+                            placeholder="e.g., First weekend of March"
                             value={nextWipeWindow}
                             onChange={(e) => setNextWipeWindow(e.target.value)}
                             className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         />
                     </div>
 
+                    <label className="block">
+                        Last day to display this window (UTC)
+                        <input type="date" required value={windowEndsOn} onChange={e => setWindowEndsOn(e.target.value)} min={new Date().toISOString().slice(0,10)} className="block mt-2 rounded-lg p-3 bg-transparent border" />
+                    </label>
                     <div>
                         <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                             Wipe Cycle (months)

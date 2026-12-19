@@ -1,84 +1,105 @@
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
-import { CinematicBackground } from '@/components/features/CinematicBackground';
+import { ArrowDown, ArrowLeft, ArrowRight, Backpack, Flag, Map, ShoppingBag } from 'lucide-react';
+import { DepthScene } from '@/components/motion/DepthScene';
+import './onboarding.css';
 
 export const metadata: Metadata = {
   title: 'Survival Guide | CDN',
   description: 'Learn the basics of survival, trading, and base building on CDN DayZ PvE servers.',
 };
 
+const stages = [
+  { href: '#getting-started', label: 'Survive your first spawn', icon: Backpack },
+  { href: '#economy', label: 'Trade for supplies', icon: ShoppingBag },
+  { href: '#base-building', label: 'Establish a base', icon: Flag },
+];
+
 export default function NewPlayerPage() {
   return (
-    <CinematicBackground backgroundImageSrc="/Images/2.jpg">
-      <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-20 container mx-auto px-4 sm:px-6 relative z-10">
-        <div className="max-w-4xl mx-auto">
-          <header className="mb-10 sm:mb-16 text-center flex flex-col items-center">
-            <Badge variant="outline" className="mb-4 border-red-500/35 text-red-700 dark:text-red-400 bg-red-500/12 dark:bg-red-900/10 backdrop-blur-sm px-4 py-1">
-              New Recruit Induction
-            </Badge>
-            <h1 className="text-3xl sm:text-4xl md:text-6xl font-heading font-bold text-gray-900 dark:text-white mb-6">Survival <span className="text-gray-500 dark:text-neutral-500">Manual</span></h1>
-            <p className="text-gray-600 dark:text-neutral-400 text-base sm:text-lg max-w-2xl mx-auto">
-              Welcome to Chernarus/Namalsk/Deer Isle. This guide will help you navigate your first hours and establish a foothold.
-            </p>
+    <div className="onboarding-page" data-page-design="onboarding">
+      <div className="v2-shell">
+        <header className="onboarding-hero">
+          <div className="onboarding-intro">
+            <h1>New player<br />{' '}guide</h1>
+            <p>Get through your first hours on CDN DayZ, find a trader, and build your first base.</p>
+            <a className="onboarding-start" href="#connect">How to join <ArrowDown size={17} aria-hidden="true" /></a>
+          </div>
+          <DepthScene className="onboarding-photo" aria-hidden="true">
+            <div className="onboarding-photo-frame">
+              <Image src="/Images/sakhal-guide-v2.webp" alt="" fill preload sizes="(max-width: 700px) 100vw, 60vw" />
+            </div>
+          </DepthScene>
         </header>
-        
-        <div className="space-y-8 sm:space-y-12">
-           <section id="getting-started">
-              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 border-l-4 border-red-500 pl-4">I. Initial Deployment</h2>
-              <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-neutral-300">
-                <p>
-                  Upon spawning, you will find basic starting gear. Check your inventory immediately.
-                  Your first priority is securing a weapon and sustenance. Military zones offer better loot but higher risk from AI or rogue elements even in PvE (if enabled).
-                </p>
-                <div className="bg-amber-50 dark:bg-neutral-900/50 p-6 rounded-lg border-l-4 border-amber-500 my-6">
-                  <h4 className="text-amber-400 font-bold mb-2">Pro Tip: Check for Safe Zones</h4>
-                  <p className="m-0 text-sm">Safe Zones appear as green circles on the map (Press M). No damage can be dealt or taken here.</p>
+
+        <section id="connect" className="onboarding-connect" aria-labelledby="connect-title">
+          <div>
+            <h2 id="connect-title">Join a CDN server</h2>
+            <p>Copy an address from the server list, then paste it into Direct Connect in the DayZ Launcher. Let the launcher set up any required DLC and mods before joining.</p>
+          </div>
+          <Link href="/servers" className="onboarding-action">Browse servers <ArrowRight size={17} aria-hidden="true" /></Link>
+        </section>
+
+        <div className="onboarding-journey">
+          <nav className="onboarding-stage-index" aria-label="Survival milestones">
+            <ol>
+              {stages.map(({ href, label, icon: Icon }) => (
+                <li key={href}><a href={href}><Icon size={17} aria-hidden="true" /> {label}</a></li>
+              ))}
+            </ol>
+          </nav>
+
+          <div className="onboarding-stages">
+            <section id="getting-started" className="onboarding-stage">
+              <span className="onboarding-stage-number" aria-hidden="true">1</span>
+              <div>
+                <h2>Survive your first spawn</h2>
+                <p>Check your inventory as soon as you spawn to see your starting gear. Find a weapon and enough food and water to keep going. Military zones offer better loot with a higher risk from AI or rogue elements, even on PvE servers where they are enabled.</p>
+                <aside className="onboarding-tip">
+                  <Map size={21} aria-hidden="true" />
+                  <div><h3>Find a safe zone</h3><p>Press <kbd>M</kbd> to open the map. Green circles mark safe zones, where players can neither deal nor take damage.</p></div>
+                </aside>
+              </div>
+            </section>
+
+            <section id="economy" className="onboarding-stage">
+              <span className="onboarding-stage-number" aria-hidden="true">2</span>
+              <div>
+                <h2>Trade for supplies</h2>
+                <div className="onboarding-economy">
+                  <div>
+                    <h3>Earning Rubles</h3>
+                    <ul>
+                      <li>Sell pelts and meat to the Hunter Trader.</li>
+                      <li>Complete high-tier loot runs.</li>
+                      <li>Participate in server events.</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <h3>Spending Rubles</h3>
+                    <ul>
+                      <li>Buy vehicles from the Mechanic.</li>
+                      <li>Purchase building supplies.</li>
+                      <li>Acquire high-grade weaponry.</li>
+                    </ul>
+                  </div>
                 </div>
               </div>
-           </section>
+            </section>
 
-           <section id="economy">
-              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 border-l-4 border-sky-500 pl-4">II. The Economy</h2>
-              <div className="grid md:grid-cols-2 gap-8">
-                <Card className="p-6">
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Earning Rubles</h3>
-                    <ul className="list-disc list-inside text-gray-600 dark:text-neutral-400 space-y-2">
-                        <li>Sell pelts and meat to the Hunter Trader.</li>
-                        <li>Completing high-tier loot runs.</li>
-                        <li>Participate in server events.</li>
-                    </ul>
-                </Card>
-                <Card className="p-6">
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Spending Rubles</h3>
-                    <ul className="list-disc list-inside text-gray-600 dark:text-neutral-400 space-y-2">
-                        <li>Buy vehicles from the Mechanic.</li>
-                        <li>Purchase building supplies.</li>
-                        <li>Acquire high-grade weaponry.</li>
-                    </ul>
-                </Card>
+            <section id="base-building" className="onboarding-stage">
+              <span className="onboarding-stage-number" aria-hidden="true">3</span>
+              <div>
+                <h2>Establish a base</h2>
+                <p>Once you have resources, build a territory flag. This protects your area from despawning and other survivors building nearby. Press <kbd>B</kbd> by default to open the custom building menu and access advanced structures.</p>
+                <Link href="/rules/building" className="onboarding-text-link">Check construction rules <ArrowRight size={17} aria-hidden="true" /></Link>
               </div>
-           </section>
-           
-           <section id="base-building">
-              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 border-l-4 border-rose-500 pl-4">III. Establishing a Base</h2>
-               <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-neutral-300">
-                  <p>
-                    Once you have resources, build a territory flag. This protects your area from despawning and other survivors building nearby.
-                    Use the custom building menu (default key: B) to access advanced structures.
-                  </p>
-               </div>
-           </section>
+            </section>
+          </div>
         </div>
-
-        <div className="mt-20 flex justify-center">
-            <Link href="/" className="text-red-500 hover:text-red-400 border-b border-red-500/30 hover:border-red-500 pb-1 transition-all">
-                &larr; Back to Home
-            </Link>
-        </div>
+        <Link href="/" className="onboarding-home onboarding-text-link"><ArrowLeft size={17} aria-hidden="true" /> Back to home</Link>
       </div>
     </div>
-    </CinematicBackground>
   );
 }

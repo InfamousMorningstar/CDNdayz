@@ -26,10 +26,10 @@ import {
   getEvents,
   getCachedLeaderboard,
   setCachedLeaderboard,
+  pvpServerIds,
 } from '@/lib/pvp-store';
 import { aggregate, periodCutoff, formatAIDisplayName } from '@/lib/pvp-aggregate';
 import { LeaderboardPeriod, PvPEvent } from '@/types/pvp';
-import { servers } from '@/lib/servers';
 
 const VALID_PERIODS: LeaderboardPeriod[] = ['daily', 'weekly', 'monthly', 'alltime'];
 
@@ -69,7 +69,7 @@ async function computeLeaderboard(
 
   // Pull events for every known server in parallel.
   const perServer = await Promise.all(
-    servers.map((s) => getEvents(s.id, cutoff)),
+    pvpServerIds.map((id) => getEvents(id, cutoff)),
   );
   const allEvents: PvPEvent[] = perServer.flat();
 

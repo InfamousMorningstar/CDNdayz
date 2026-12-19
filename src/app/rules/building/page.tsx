@@ -1,66 +1,64 @@
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { 
-  Building2, 
-  MapPin, 
-  Store, 
-  ShieldCheck, 
-  AlertTriangle, 
-  Hammer, 
-  ArrowLeft 
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Building2, MapPin, ShieldCheck, Store } from 'lucide-react';
+import { DepthScene } from '@/components/motion/DepthScene';
+import './construction.css';
 
 export const metadata: Metadata = {
   title: 'Building Rules | CDN',
   description: 'Detailed base building regulations, distances, and guidelines for the CDN DayZ PvE Network.',
 };
 
+const topics = [
+  ['exclusion-zones', 'Exclusion zones'],
+  ['enforcement', 'Enforcement'],
+  ['territory-setup', 'Territory setup'],
+  ['bunkers', 'Bunkers'],
+  ['housing-options', 'Housing options'],
+  ['general-guidelines', 'General guidelines'],
+];
+
 export default function BuildingRulesPage() {
   return (
-    <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-20 container mx-auto px-4 sm:px-6">
-      <div className="mb-12">
-        <Button variant="ghost" size="sm" asChild className="mb-6 -ml-4 text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-white">
-          <Link href="/rules">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to General Rules
-          </Link>
-        </Button>
-        
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-gray-900 dark:text-white mb-4">Building <span className="text-red-500">Protocol</span></h1>
-            <p className="text-gray-500 dark:text-neutral-400 max-w-2xl text-base sm:text-lg">
-              Strict construction guidelines to ensure server stability and fair play. 
-              Violation of these zones may result in base deletion.
-            </p>
-            <div className="mt-4">
-               <Link href="/features" className="text-red-400 hover:text-red-300 text-sm flex items-center gap-2 transition-colors underline decoration-red-500/30 underline-offset-4">
-                 Check which building system applies to your server &rarr;
-               </Link>
-            </div>
+    <div className="construction-page" data-page-design="building">
+      <div className="v2-shell">
+        <header className="construction-masthead">
+          <div className="construction-intro">
+            <Link href="/rules" className="construction-back"><ArrowLeft size={17} aria-hidden="true" /> Back to general rules</Link>
+            <h1>Building<br />{' '}rules</h1>
+            <p>Strict construction guidelines to ensure server stability and fair play. Violation of these zones may result in base deletion.</p>
+            <Link href="/features" className="construction-feature-link">
+              Check which building system applies to your server <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <Link href="/planner" className="construction-feature-link">Plan a base in 3D <ArrowRight size={16} /></Link>
+            <span className="construction-updated">Updated March 2026</span>
           </div>
-          
-          <Badge variant="outline" className="h-fit py-2 px-4 border-red-500/30 text-red-400 bg-red-500/5">
-            Updated: March 2026
-          </Badge>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* District Zones */}
-        <div className="space-y-8">
-          <section>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 rounded-lg bg-red-500/10 text-red-500">
-                <MapPin size={24} />
+          <figure className="construction-figure">
+            <DepthScene className="construction-plan-viewport" aria-hidden="true">
+              <div className="construction-plan">
+                <div className="construction-plan-paper">
+                  <i className="construction-ring-outer" /><i className="construction-ring-inner" />
+                  <i className="construction-pin" />
+                </div>
+                <span className="construction-plan-outer-label">1,000 m</span>
+                <span className="construction-plan-inner-label">500 m</span>
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Exclusion Zones</h2>
-            </div>
+            </DepthScene>
+            <figcaption>
+              <a href="#exclusion-zones">Check the required exclusion radius <ArrowRight size={16} aria-hidden="true" /></a>
+            </figcaption>
+          </figure>
+        </header>
+
+        <nav className="construction-index" aria-label="Building rules sections">
+          {topics.map(([id, label]) => <a key={id} href={'#' + id}>{label}</a>)}
+        </nav>
+
+        <div className="construction-content">
+          <section id="exclusion-zones" className="construction-section">
+            <header className="construction-section-title"><MapPin size={22} aria-hidden="true" /><h2>Exclusion Zones</h2></header>
             
-            <Card className="p-6 bg-white/80 dark:bg-neutral-900/40 border-gray-200 dark:border-neutral-800 space-y-6">
+            <div className="construction-sheet space-y-6">
               <div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
@@ -111,38 +109,50 @@ export default function BuildingRulesPage() {
                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                  <p>Note: Some maps can make this difficult. If your territory sits ~30m within that 1000m, you should be good. Do your best to stick to the 1000m radius.</p>
               </div>
-            </Card>
+            </div>
           </section>
 
-          <section>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
-                <ShieldCheck size={24} />
+          <section id="enforcement" className="construction-section">
+            <header className="construction-section-title"><AlertTriangle size={22} aria-hidden="true" /><h2>Enforcement</h2></header>
+            <div className="construction-sheet space-y-4">
+              <p>
+                Those who do not adhere to the exclusion zone rules may find their base deleted after a grace period.
+              </p>
+              <div className="space-y-2 text-sm">
+                <div className="flex gap-3">
+                  <span className="font-bold text-gray-900 dark:text-white">1.</span>
+                  <p>Admins will try to talk to you in person first if you are online.</p>
+                </div>
+                <div className="flex gap-3">
+                  <span className="font-bold text-gray-900 dark:text-white">2.</span>
+                  <p>If offline, an admin will place a sign by your base. <span className="text-gray-900 dark:text-white font-medium">Please follow the sign{`'`}s instructions.</span></p>
+                </div>
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Territory Setup</h2>
+              <p className="text-xs italic text-red-400">
+                We want everyone to have an enjoyable time, and sticking to these rules makes everyone{`'`}s life easier :)
+              </p>
             </div>
+          </section>
 
-            <Card className="p-6 bg-white/80 dark:bg-neutral-900/40 border-gray-200 dark:border-neutral-800">
-              <div className="rounded border border-blue-500/20 bg-blue-500/10 p-4 text-sm text-blue-100/90 flex gap-3">
+          <section id="territory-setup" className="construction-section">
+            <header className="construction-section-title"><ShieldCheck size={22} aria-hidden="true" /><h2>Territory Setup</h2></header>
+
+            <div className="construction-sheet">
+              <div className="rounded border border-blue-500/20 bg-blue-500/10 p-4 text-sm text-gray-700 dark:text-neutral-300 flex gap-3">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-blue-300" />
                 <p>
                   To create a territory, place a <strong className="text-gray-900 dark:text-white">Flag Kit</strong>. On some maps it is sold at the Trader, and on others you can craft one with <strong className="text-gray-900 dark:text-white">3 short sticks and rope</strong>. If you place your territory and want to move it, press <strong className="text-gray-900 dark:text-white">B</strong>, open <strong className="text-gray-900 dark:text-white">Manage Territory</strong>, and delete it. You will get the Flag Kit back so you can place it somewhere else. The <strong className="text-gray-900 dark:text-white">B</strong> menu also has other usefull in-game info and tips.
                 </p>
               </div>
-            </Card>
+            </div>
           </section>
 
-          <section>
-             <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 rounded-lg bg-red-500/10 text-red-500">
-                <ShieldCheck size={24} />
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Bunkers</h2>
-            </div>
+          <section id="bunkers" className="construction-section">
+             <header className="construction-section-title"><ShieldCheck size={22} aria-hidden="true" /><h2>Bunkers</h2></header>
             
             <div className="space-y-6">
               {/* Option 1: Purchasable */}
-              <Card className="p-6 bg-white/80 dark:bg-neutral-900/40 border-gray-200 dark:border-neutral-800">
+              <div className="construction-sheet">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                   <span className="bg-red-500/20 text-red-500 text-xs px-2 py-1 rounded uppercase tracking-wider">Option 1</span>
                   Purchasable Bunker
@@ -179,10 +189,10 @@ export default function BuildingRulesPage() {
                      </p>
                   </li>
                 </ol>
-              </Card>
+              </div>
 
               {/* Option 2: Craftable */}
-              <Card className="p-6 bg-white/80 dark:bg-neutral-900/40 border-gray-200 dark:border-neutral-800">
+              <div className="construction-sheet">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                   <span className="bg-amber-500/20 text-amber-500 text-xs px-2 py-1 rounded uppercase tracking-wider">Option 2</span>
                   Craftable Bunker (Shovel)
@@ -191,13 +201,13 @@ export default function BuildingRulesPage() {
                 <div className="mb-6 p-4 bg-gray-50 dark:bg-neutral-950/50 rounded border border-gray-200 dark:border-white/5">
                   <h4 className="text-xs font-bold text-gray-500 dark:text-neutral-400 uppercase tracking-wider mb-3">Required Equipment</h4>
                   <div className="grid grid-cols-2 gap-2 text-sm text-gray-600 dark:text-neutral-300">
-                    <span className="flex items-center gap-2"><div className="w-1 h-1 bg-amber-500 rounded-full"/> Bunker Shovel</span>
-                    <span className="flex items-center gap-2"><div className="w-1 h-1 bg-amber-500 rounded-full"/> Pickaxe (Digging)</span>
-                    <span className="flex items-center gap-2"><div className="w-1 h-1 bg-neutral-500 rounded-full"/> Hammer (Supports)</span>
-                    <span className="flex items-center gap-2"><div className="w-1 h-1 bg-neutral-500 rounded-full"/> Axe/Hatchet (Logs)</span>
-                    <span className="flex items-center gap-2"><div className="w-1 h-1 bg-neutral-500 rounded-full"/> Saw (Planks)</span>
-                    <span className="flex items-center gap-2"><div className="w-1 h-1 bg-neutral-500 rounded-full"/> Nails, Logs, Stone</span>
-                    <span className="col-span-2 flex items-center gap-2"><div className="w-1 h-1 bg-blue-500 rounded-full"/> H7 Headlights & Cable Reels</span>
+                    <span className="flex items-center gap-2"><span className="w-1 h-1 bg-amber-500 rounded-full" aria-hidden="true" /> Bunker Shovel</span>
+                    <span className="flex items-center gap-2"><span className="w-1 h-1 bg-amber-500 rounded-full" aria-hidden="true" /> Pickaxe (Digging)</span>
+                    <span className="flex items-center gap-2"><span className="w-1 h-1 bg-neutral-500 rounded-full" aria-hidden="true" /> Hammer (Supports)</span>
+                    <span className="flex items-center gap-2"><span className="w-1 h-1 bg-neutral-500 rounded-full" aria-hidden="true" /> Axe/Hatchet (Logs)</span>
+                    <span className="flex items-center gap-2"><span className="w-1 h-1 bg-neutral-500 rounded-full" aria-hidden="true" /> Saw (Planks)</span>
+                    <span className="flex items-center gap-2"><span className="w-1 h-1 bg-neutral-500 rounded-full" aria-hidden="true" /> Nails, Logs, Stone</span>
+                    <span className="col-span-2 flex items-center gap-2"><span className="w-1 h-1 bg-blue-500 rounded-full" aria-hidden="true" /> H7 Headlights & Cable Reels</span>
                   </div>
                 </div>
 
@@ -227,54 +237,16 @@ export default function BuildingRulesPage() {
                      </p>
                   </li>
                 </ol>
-              </Card>
+              </div>
             </div>
           </section>
-        </div>
 
-        {/* General Guidelines - Column 2 */}
-        <div className="space-y-8">
-          
-          {/* Enforcement / Grace Period */}
-          <section>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 rounded-lg bg-red-500/10 text-red-500">
-                <AlertTriangle size={24} />
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Enforcement</h2>
-            </div>
-            <Card className="p-6 bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-500/30 text-gray-700 dark:text-neutral-300 space-y-4">
-              <p>
-                Those who do not adhere to the exclusion zone rules may find their base deleted after a grace period.
-              </p>
-              <div className="space-y-2 text-sm">
-                <div className="flex gap-3">
-                  <span className="font-bold text-gray-900 dark:text-white">1.</span>
-                  <p>Admins will try to talk to you in person first if you are online.</p>
-                </div>
-                <div className="flex gap-3">
-                  <span className="font-bold text-gray-900 dark:text-white">2.</span>
-                  <p>If offline, an admin will place a sign by your base. <span className="text-gray-900 dark:text-white font-medium">Please follow the sign{`'`}s instructions.</span></p>
-                </div>
-              </div>
-              <p className="text-xs italic text-red-400">
-                We want everyone to have an enjoyable time, and sticking to these rules makes everyone{`'`}s life easier :)
-              </p>
-            </Card>
-          </section>
-
-          {/* Housing Options */}
-          <section>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500">
-                <Store size={24} />
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Housing Options</h2>
-            </div>
+          <section id="housing-options" className="construction-section">
+            <header className="construction-section-title"><Store size={22} aria-hidden="true" /><h2>Housing Options</h2></header>
             
             <div className="space-y-6">
               {/* Portable Housing */}
-              <Card className="p-6 bg-white/80 dark:bg-neutral-900/40 border-gray-200 dark:border-neutral-800">
+              <div className="construction-sheet">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3">Portable Housing</h3>
                 <div className="space-y-4 text-sm text-gray-600 dark:text-neutral-300">
                   <p>
@@ -296,10 +268,10 @@ export default function BuildingRulesPage() {
                     </div>
                   </div>
                 </div>
-              </Card>
+              </div>
 
               {/* Rag Cabins */}
-              <Card className="p-6 bg-white/80 dark:bg-neutral-900/40 border-gray-200 dark:border-neutral-800 relative overflow-hidden">
+              <div className="construction-sheet">
                 <div className="absolute top-0 right-0 px-3 py-1 bg-amber-500 text-neutral-950 text-xs font-bold font-mono rounded-bl-lg">
                   NOOB CHERNO ONLY
                 </div>
@@ -311,20 +283,14 @@ export default function BuildingRulesPage() {
                   <AlertTriangle size={12} />
                   <span>Be careful with placement - they do not break down well!</span>
                 </div>
-              </Card>
+              </div>
             </div>
           </section>
 
-          {/* General Guidelines (Simplified) */}
-           <section>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 rounded-lg bg-neutral-500/10 text-neutral-400">
-                <Building2 size={24} />
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">General Guidelines</h2>
-            </div>
+          <section id="general-guidelines" className="construction-section">
+            <header className="construction-section-title"><Building2 size={22} aria-hidden="true" /><h2>General Guidelines</h2></header>
             
-            <Card className="p-8 bg-white/80 dark:bg-neutral-900/40 border-gray-200 dark:border-neutral-800 space-y-8 relative overflow-hidden">
+            <div className="construction-sheet space-y-8">
                {/* Clutter & Optimization */}
               <div className="space-y-4">
                 <h3 className="text-gray-900 dark:text-white font-bold text-lg border-b border-gray-200 dark:border-white/5 pb-2">Clutter & Optimization</h3>
@@ -370,7 +336,7 @@ export default function BuildingRulesPage() {
                    </p>
                  </div>
               </div>
-            </Card>
+            </div>
           </section>
         </div>
       </div>

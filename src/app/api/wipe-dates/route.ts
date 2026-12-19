@@ -1,3 +1,4 @@
+import { verifyAdminToken } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import { join } from 'path';
@@ -7,19 +8,13 @@ const WIPE_DATES_KEY = 'cdn:wipe-dates';
 
 export type WipeDates = {
     nextWipeWindow: string;
+    windowEndsOn?: string;
     wipeCycleMonths: number;
     estimatedDaysUntilWipe: number;
     lastWipeDate: string;
     notes: string;
 };
 
-function verifyAdminToken(req: NextRequest): boolean {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-        return false;
-    }
-    return authHeader.slice(7).length > 0;
-}
 
 async function readWipeDates() {
     // Use Vercel KV in production
@@ -69,11 +64,11 @@ async function writeWipeDates(data: WipeDates) {
 
 function getDefaultWipeDates(): WipeDates {
     return {
-        nextWipeWindow: 'First Week of April 2026',
+        nextWipeWindow: 'Awaiting announcement',
         wipeCycleMonths: 3,
-        estimatedDaysUntilWipe: 90,
+        estimatedDaysUntilWipe: 0,
         lastWipeDate: '2025-12-15',
-        notes: 'Subject to Change',
+        notes: '',
     };
 }
 
@@ -97,7 +92,7 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
     try {
-        if (!verifyAdminToken(req)) {
+        if (!await verifyAdminToken(req)) {
             return NextResponse.json(
                 { error: 'Unauthorized' },
                 { status: 401 }
@@ -109,6 +104,10 @@ export async function PUT(req: NextRequest) {
         // Validate the structure
         if (
             typeof body.nextWipeWindow !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(body.windowEndsOn) ||
+            !Number.isFinite(Date.parse(body.windowEndsOn)) ||
+            new Date(body.windowEndsOn).toISOString().slice(0,10) !== body.windowEndsOn ||
+            body.windowEndsOn < new Date().toISOString().slice(0, 10) ||
             typeof body.wipeCycleMonths !== 'number' ||
             typeof body.estimatedDaysUntilWipe !== 'number' ||
             typeof body.lastWipeDate !== 'string' ||
@@ -122,6 +121,7 @@ export async function PUT(req: NextRequest) {
 
         const wipeDates: WipeDates = {
             nextWipeWindow: body.nextWipeWindow.trim(),
+            windowEndsOn: body.windowEndsOn,
             wipeCycleMonths: body.wipeCycleMonths,
             estimatedDaysUntilWipe: body.estimatedDaysUntilWipe,
             lastWipeDate: body.lastWipeDate.trim(),
