@@ -77,7 +77,7 @@ export function WipeInfoClient() {
         <article>
           <ShieldCheck size={26} aria-hidden="true" />
           <h2>Donations and wipes</h2>
-          <p>A full wipe also clears any in-game thank-you from staff. If you received one in the 30 days before a wipe, open a Discord ticket once the new season starts and staff may be able to restore it.</p>
+          <p>A full wipe also clears in-game gifts from staff. If you donated in the month before a wipe, you can have your gifts back after it. Open a Discord ticket once the new season starts.</p>
           <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL} className="v2-text-link">Get help on Discord <ArrowUpRight size={16} aria-hidden="true" /></DiscordLink>
         </article>
       </section>

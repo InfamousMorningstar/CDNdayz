@@ -273,3 +273,6 @@
  .medic-figure svg { display:none; }
  .medic-figure button { position:static; }
 }
+@media (pointer: coarse), (max-width: 700px) {
+  .manual-color-key summary, .manual-sources > summary { min-height: 40px; align-content: center; }
+}

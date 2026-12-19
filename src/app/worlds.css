@@ -119,3 +119,6 @@
 @media (max-width: 375px) {
   .admin-tools { grid-template-columns: 1fr; }
 }
+@media (pointer: coarse), (max-width: 700px) {
+  .legal-index a { min-height: 40px; align-content: center; }
+}

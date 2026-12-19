@@ -15,14 +15,6 @@ const SCHEDULE_ZONES = [
   ['Pacific', 'America/Los_Angeles'],
 ];
 
-const DESERT_CROWN_NOTES = [
-  ['Primary objectives', ['Locate HVT Alpha', 'Confirm target identity', 'Eliminate hostile command element']],
-  ['Secondary objectives', ['Recover classified assets', 'Secure operational documents', 'Prevent target extraction']],
-  ['Known information', ['Regional command traffic has shifted across central Takistan.', 'Field reports indicate decoy movements near abandoned compounds.', 'Hostile leadership is mobile and aware of pursuit.']],
-  ['Open questions', ['Exact target location', 'Escort strength and support elements', 'Preferred extraction route']],
-  ['Operator notes', ['Mission parameters remain fluid.', 'The target zone will be revealed at H-Hour.', 'Radio discipline is mandatory.', 'No external intelligence support authorized.']],
-] as const;
-
 const GENERAL_NOTES = [
   ['Primary objectives', ['Locate the target zone', 'Confirm the mission package', 'Complete primary tasking']],
   ['Secondary objectives', ['Secure available intelligence', 'Maintain operational security', 'Extract with recovered assets']],
@@ -68,13 +60,8 @@ export function OperationsCard({ activeEvent: event, status }: {
   const startMs = event.startsAtUtc ? Date.parse(event.startsAtUtc) : NaN;
   const timeKnown = Number.isFinite(startMs);
   const isLive = status === 'active';
-  const isDesertCrown = event.id === 'takistan-desert-crown';
-  const notes = isDesertCrown ? DESERT_CROWN_NOTES : GENERAL_NOTES;
   const date = timeKnown ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(startMs) : null;
   const hasDuration = event.duration && !['TBA', 'TBD'].includes(event.duration);
-  const summary = isDesertCrown
-    ? 'High Command has gone rogue in Takistan. One or more admin targets have deployed into the area. Operators must track, identify, and eliminate them before they escape the region.'
-    : event.description;
 
   return (
     <article className="event-operation">
@@ -85,7 +72,7 @@ export function OperationsCard({ activeEvent: event, status }: {
           <span>{event.type}</span>
         </div>
         <h3>{event.title}</h3>
-        <p className="event-operation-summary">{summary}</p>
+        <p className="event-operation-summary">{event.description}</p>
         <div className="event-operation-links">
           <DiscordLink href={DISCORD_INVITE_URL}>Get event alerts <ExternalLink size={15} aria-hidden="true" /></DiscordLink>
           <Link href="/servers">Check live servers <ArrowRight size={15} aria-hidden="true" /></Link>
@@ -116,18 +103,12 @@ export function OperationsCard({ activeEvent: event, status }: {
       <details className="event-brief">
         <summary>Full mission briefing <ChevronDown size={19} aria-hidden="true" /></summary>
         <div className="event-brief-sections">
-          {notes.map(([heading, items]) => (
+          {GENERAL_NOTES.map(([heading, items]) => (
             <section key={heading}>
               <h4>{heading}</h4>
               <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
             </section>
           ))}
-          {isDesertCrown && (
-            <section>
-              <h4>Target profile</h4>
-              <p>HVT Alpha is hostile and at large. Threat level is high. The last sighting is classified.</p>
-            </section>
-          )}
           {event.rewards && <section><h4>Rewards</h4><p>{event.rewards}</p></section>}
         </div>
       </details>

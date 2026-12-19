@@ -316,7 +316,7 @@ export function RulesClient() {
                     </Button>
                   </DiscordLink>
                   <div className="bg-gray-100 dark:bg-black/40 p-4 rounded border border-gray-200 dark:border-white/5 mb-4 font-mono text-xs text-gray-600 dark:text-neutral-300">
-                    <p className="text-neutral-500 mb-2 border-b border-gray-200 dark:border-white/5 pb-1 uppercase tracking-widest font-bold text-[10px]">Required Layout</p>
+                    <p className="text-neutral-500 mb-2 border-b border-gray-200 dark:border-white/5 pb-1 uppercase tracking-widest font-bold text-xs">Required Layout</p>
                     <p>Game: Server Name/Map</p>
                     <p>Issue: Description</p>
                     <p>Location on the map (if needed):</p>
@@ -473,7 +473,7 @@ export function RulesClient() {
                           <li><strong className="text-gray-900 dark:text-white">500m</strong> - Namalsk Traders Only</li>
                           <li>
                             <strong className="text-gray-900 dark:text-white">500m</strong> - AI Missions
-                            <span className="block text-[10px] text-gray-500 dark:text-neutral-500 font-normal mt-0.5 leading-tight">
+                            <span className="block text-xs text-gray-500 dark:text-neutral-500 font-normal mt-0.5 leading-tight">
                               (Strictly enforced to prevent mission blocking)
                             </span>
                           </li>
@@ -725,7 +725,7 @@ export function RulesClient() {
                   {/* Tier 1 */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
-                      <span className="w-5 h-5 rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 flex items-center justify-center text-[10px] font-bold text-neutral-500">1</span>
+                      <span className="w-5 h-5 rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 flex items-center justify-center text-xs font-bold text-neutral-500">1</span>
                       <span className="text-xs font-bold text-gray-500 dark:text-neutral-400">Tier 1</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -737,7 +737,7 @@ export function RulesClient() {
                   {/* Tier 2 */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
-                      <span className="w-5 h-5 rounded bg-emerald-100 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-500/40 flex items-center justify-center text-[10px] font-bold text-emerald-600 dark:text-emerald-400">2</span>
+                      <span className="w-5 h-5 rounded bg-emerald-100 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-500/40 flex items-center justify-center text-xs font-bold text-emerald-600 dark:text-emerald-400">2</span>
                       <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Tier 2</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -749,7 +749,7 @@ export function RulesClient() {
                   {/* Tier 3 */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
-                      <span className="w-5 h-5 rounded bg-blue-100 dark:bg-blue-900/20 border border-blue-300 dark:border-blue-500/40 flex items-center justify-center text-[10px] font-bold text-blue-600 dark:text-blue-400">3</span>
+                      <span className="w-5 h-5 rounded bg-blue-100 dark:bg-blue-900/20 border border-blue-300 dark:border-blue-500/40 flex items-center justify-center text-xs font-bold text-blue-600 dark:text-blue-400">3</span>
                       <span className="text-xs font-bold text-blue-600 dark:text-blue-400">Tier 3</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -761,7 +761,7 @@ export function RulesClient() {
                   {/* Tier 4 */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
-                      <span className="w-5 h-5 rounded bg-violet-100 dark:bg-violet-900/20 border border-violet-300 dark:border-violet-500/40 flex items-center justify-center text-[10px] font-bold text-violet-600 dark:text-violet-400">4</span>
+                      <span className="w-5 h-5 rounded bg-violet-100 dark:bg-violet-900/20 border border-violet-300 dark:border-violet-500/40 flex items-center justify-center text-xs font-bold text-violet-600 dark:text-violet-400">4</span>
                       <span className="text-xs font-bold text-violet-600 dark:text-violet-400">Tier 4</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -773,7 +773,7 @@ export function RulesClient() {
                   {/* Tier 5 */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
-                      <span className="w-5 h-5 rounded bg-amber-100 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-500/40 flex items-center justify-center text-[10px] font-bold text-amber-600 dark:text-amber-400">5</span>
+                      <span className="w-5 h-5 rounded bg-amber-100 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-500/40 flex items-center justify-center text-xs font-bold text-amber-600 dark:text-amber-400">5</span>
                       <span className="text-xs font-bold text-amber-600 dark:text-amber-400">Tier 5</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -785,7 +785,7 @@ export function RulesClient() {
                   {/* Other */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
-                      <span className="w-5 h-5 rounded bg-rose-100 dark:bg-rose-900/20 border border-rose-300 dark:border-rose-500/40 flex items-center justify-center text-[10px] font-bold text-rose-500 dark:text-rose-400">~</span>
+                      <span className="w-5 h-5 rounded bg-rose-100 dark:bg-rose-900/20 border border-rose-300 dark:border-rose-500/40 flex items-center justify-center text-xs font-bold text-rose-500 dark:text-rose-400">~</span>
                       <span className="text-xs font-bold text-rose-700 dark:text-rose-400">Other</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -793,7 +793,7 @@ export function RulesClient() {
                         <span key={w} className="text-[11px] px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-900/10 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/20">{w}</span>
                       ))}
                     </div>
-                    <p className="text-[10px] text-neutral-500 mt-2">Tier 4/5 range</p>
+                    <p className="text-xs text-neutral-500 mt-2">Tier 4/5 range</p>
                   </div>
                 </div>
               </section>
@@ -803,7 +803,7 @@ export function RulesClient() {
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-violet-500/20">
                   <Shield className="text-violet-700 dark:text-violet-400 w-4 h-4 shrink-0" />
                   <h3 className="font-heading font-bold text-gray-900 dark:text-white">Black Market — Discovery Policy</h3>
-                  <span className="ml-auto text-[10px] text-violet-700 dark:text-violet-300 border border-violet-500/30 rounded-full px-2 py-0.5 font-mono uppercase tracking-wider">Sci-Fi Banov Only</span>
+                  <span className="ml-auto text-xs text-violet-700 dark:text-violet-300 border border-violet-500/30 rounded-full px-2 py-0.5 font-mono uppercase tracking-wider">Sci-Fi Banov Only</span>
                 </div>
                 <ul className="space-y-2.5 text-sm text-gray-600 dark:text-neutral-300">
                   <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Do not spoil the location.</strong> Posting or broadcasting the Black Market&apos;s whereabouts in chat is not allowed — half the fun is finding it yourself. Any Discord messages revealing the location will be <strong className="text-red-600 dark:text-red-400">deleted</strong>.</span></li>

@@ -43,3 +43,6 @@
  .workshop h2:not(:first-child) { margin-top:12px; }
  .bench-tools button,.bench-tools select { font-size:.81rem; }
 }
+@media (pointer: coarse), (max-width: 700px) {
+  .bench-bill a { min-height: 40px; align-content: center; }
+}

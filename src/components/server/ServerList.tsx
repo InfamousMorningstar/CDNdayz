@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Search, Star } from 'lucide-react';
+import { Check, Copy, Search, Star, X } from 'lucide-react';
 import { usePolling } from '@/hooks/usePolling';
 import { getLauncherUrl, playStyle, getGameAddress, servers, type ServerStatus } from '@/lib/servers';
 
@@ -35,6 +35,8 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
+  // Outlives the brief "Copied" tick, so there is time to switch to the launcher.
+  const [joinHelpId, setJoinHelpId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState({ message: '', revision: 0 });
   const requestInProgress = useRef(false);
   const initialMapApplied = useRef(false);
@@ -94,12 +96,13 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
       setAnnouncement((previous) => ({ message, revision: previous.revision + 1 }));
     }
 
+    setJoinHelpId(id);
     try {
       await navigator.clipboard.writeText(address);
       clearTimeout(copyTimer.current);
       setCopyFailedId(null);
       setCopiedId(id);
-      announce(name + ' address copied. Paste it into Direct Connect in the DayZ launcher.');
+      announce(name + ' address copied. Joining steps are shown below the server.');
       copyTimer.current = setTimeout(() => setCopiedId(null), 2600);
     } catch {
       setCopiedId(null);
@@ -224,7 +227,11 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
               <li key={server.id} className="v2-server-row">
                 <div className="v2-server-identity">
                   <strong>{server.name}</strong>
-                  <span>{server.map} · {playStyle(server)}{server.id === 'chernarus-noob' ? ' · Beginner' : ''}</span>
+                  <span className="server-tags">
+                    <b className="server-tag" data-style={playStyle(server)}>{playStyle(server)}</b>
+                    {server.id === 'chernarus-noob' && <b className="server-tag">Beginner friendly</b>}
+                    {server.map}
+                  </span>
                   {!preview && <span className="finder-system">{server.buildingSystem && (server.buildingSystem === 'bbp' ? 'BBP' : server.buildingSystem) + ' building · '}<a href={'/features?server='+server.id+'#mod-inventory'}>Mods</a></span>}
                 </div>
                 <span className="v2-status"><i className="v2-status-dot" data-status={server.status} />{statusLabels[server.status]}</span>
@@ -244,8 +251,21 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
                     </button>
                   )}
                 </div>
-                {copied && <p className="v2-copy-help">Paste the address into DayZ Launcher → Direct Connect. <a href="/dayz-error-codes">Connection help</a></p>}
-                {copyFailedId === server.id && <p className="v2-copy-help">Clipboard access failed. Select and copy the address manually.</p>}
+                {joinHelpId === server.id && (
+                  <section className="join-help" aria-label={'How to join ' + server.name}>
+                    <div>
+                      <strong>How to join</strong>
+                      <button type="button" className="v2-icon-button" onClick={() => setJoinHelpId(null)} aria-label="Close joining steps"><X size={17} aria-hidden="true" /></button>
+                    </div>
+                    {copyFailedId === server.id && <p>Your browser blocked copying. Select <code>{server.address}</code> and copy it yourself.</p>}
+                    <ol>
+                      <li>On your gaming PC, open the <strong>DayZ Launcher</strong> and choose <strong>Direct Connect</strong>.</li>
+                      <li>Paste <code>{server.address}</code>.</li>
+                      <li>Let the launcher set up any <a href={'/features?server=' + server.id + '#mod-inventory'}>required mods</a>, then join.</li>
+                    </ol>
+                    <p>Use DZSA Launcher? Press the DZSA button instead. <a href="/dayz-error-codes">Can’t connect?</a></p>
+                  </section>
+                )}
               </li>
             );
           })}

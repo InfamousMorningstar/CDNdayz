@@ -25,7 +25,7 @@ export function ErrorCodeFilters({
           type="search"
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search by code, title, or description"
+          placeholder="Search codes or problems"
           aria-label="Search DayZ error codes"
         />
         {searchValue ? (

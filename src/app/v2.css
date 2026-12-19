@@ -457,7 +457,27 @@ body {
 .v2-copy { min-width: 90px; min-height: 37px; padding: 5px 10px; }
 .v2-favorite[aria-pressed="true"] { color: var(--v2-restarting); }
 .v2-directory-updated { margin-top: 11px; }
-.v2-copy-help { grid-column: 1 / -1; color: var(--v2-accent); font-size: .85rem; }
+/* The label always spells out the play style; colour only reinforces it. */
+.server-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
+.server-tag {
+  --tag: var(--v2-ink);
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--tag) 45%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tag) 9%, transparent);
+  color: var(--tag);
+  font-size: .76rem;
+  font-weight: 680;
+}
+.server-tag[data-style="PvE"] { --tag: var(--v2-online); }
+.server-tag[data-style="PvP"] { --tag: var(--v2-accent); }
+.server-tag[data-style="Hardcore"] { --tag: var(--v2-restarting); }
+.join-help { grid-column: 1 / -1; padding: 11px 14px 14px; border: 1px solid var(--v2-line); border-radius: 12px; background: var(--v2-subtle); font-size: .88rem; line-height: 1.5; }
+.join-help > div { display: flex; align-items: center; justify-content: space-between; }
+.join-help ol { display: grid; gap: 5px; margin-block: 4px 9px; padding-left: 20px; list-style: decimal; }
+.join-help p { color: var(--v2-muted); }
+.join-help code { overflow-wrap: anywhere; user-select: all; }
+.join-help a { text-decoration: underline; text-underline-offset: 3px; }
 .v2-list-note { padding: 20px; color: var(--v2-muted); border: 1px solid var(--v2-line); background: var(--v2-surface); border-radius: 14px; }
 .v2-analytics { padding-block: clamp(18px, 4vw, 34px); background: var(--v2-surface); border: 1px solid var(--v2-line); border-radius: 16px; }
 .v2-analytics-heading { margin-bottom: 20px; color: var(--v2-muted); }
@@ -579,7 +599,11 @@ body {
   .v2-server-row .v2-player-count { grid-column:2; grid-row:2; justify-self:end; }
   .v2-server-row .v2-server-identity { grid-row:span 2; }
 }
-.v2-copy-help a { text-decoration: underline; }
+/* Comfortable tap targets on phones and tablets. */
+@media (pointer: coarse), (max-width: 700px) {
+  .v2-footer a:not(.v2-brand), .v2-footer-game summary, .finder-quiz summary { min-height: 40px; align-content: center; }
+  .v2-footer-main > div { gap: 0; }
+}
 @media(min-width: 921px) {
   .v2-server-list .v2-server-row { grid-template-columns: minmax(130px,1fr) 100px 102px 360px; }
 }

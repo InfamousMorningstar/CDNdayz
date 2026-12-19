@@ -67,7 +67,7 @@ export default function StorePage() {
               </div>
               <div>
                 <dt>In-game thank-yous</dt>
-                <dd>Staff may offer you an in-game gift as a thank-you, and you are welcome to say what you would like. Gifts are up to staff, are not guaranteed and have no cash value. They can be lost in a wipe and are not available on Hardcore servers.</dd>
+                <dd>Staff may offer you in-game gifts as a thank-you, and you are welcome to say what you would like. Gifts have no cash value, can be lost in a wipe and are not available on Hardcore servers. If you donated in the month before a wipe, you can have your gifts back after it. Just open a ticket.</dd>
               </div>
               <div>
                 <dt>Sent one by mistake?</dt>

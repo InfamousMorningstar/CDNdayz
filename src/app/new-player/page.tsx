@@ -36,7 +36,7 @@ export default function NewPlayerPage() {
         <section id="connect" className="onboarding-connect" aria-labelledby="connect-title">
           <div>
             <h2 id="connect-title">Join a CDN server</h2>
-            <p>Copy an address from the server list, then paste it into Direct Connect in the DayZ Launcher. Let the launcher set up any required DLC and mods before joining.</p>
+            <p>Pick a server and press Copy. On your gaming PC, open the DayZ Launcher, choose Direct Connect and paste the address. Let the launcher set up any required DLC and mods before joining.</p>
           </div>
           <Link href="/servers" className="onboarding-action">Browse servers <ArrowRight size={17} aria-hidden="true" /></Link>
         </section>
