@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
-import { issueAdminSession, verifyAdminToken } from '../src/lib/session.ts';
+import { adminCookie, issueAdminSession, verifyAdminSession } from '../src/lib/session.ts';
 import { starter, systems, bill, encode, decode, slot } from '../src/lib/blueprint.ts';
 import { getGameAddress, getLauncherUrl, servers } from '../src/lib/servers.ts';
 
@@ -32,7 +32,7 @@ test('Wood recipes, shared edges and plan serialization', () => {
 
 test('Admin sessions expire and require the right audience', async () => {
   const token = await issueAdminSession();
-  const check = value => verifyAdminToken(new Request('http://localhost/', {headers:{Authorization:'Bearer '+value}}));
+  const check = value => verifyAdminSession(new Request('http://localhost/', {headers:{cookie:'theme=x; '+adminCookie(value).split(';')[0]}}));
   const fixture = (audience, seconds) => new SignJWT({}).setProtectedHeader({alg:'HS256'})
     .setIssuer('cdn-dayz').setSubject('admin').setAudience(audience)
     .setExpirationTime(Math.floor(Date.now()/1000)+seconds)
@@ -40,5 +40,5 @@ test('Admin sessions expire and require the right audience', async () => {
   assert.equal(await check(token), true);
   assert.equal(await check(await fixture('other', 60)), false);
   assert.equal(await check(await fixture('admin', -30)), false);
-  assert.equal(await verifyAdminToken(new Request('http://localhost/')), false);
+  assert.equal(await verifyAdminSession(new Request('http://localhost/')), false);
 });

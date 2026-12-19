@@ -432,15 +432,15 @@ export function RulesClient() {
                     <p className="text-gray-500 dark:text-neutral-400 text-sm mb-3 font-medium">Admins reserve the right to:</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600 dark:text-neutral-300">
                       <div className="bg-gray-50 dark:bg-neutral-950/30 p-3 rounded border border-gray-200 dark:border-white/5">
-                        <span className="text-red-500 font-bold mr-2">1.</span>
+                        <span className="text-red-700 dark:text-red-500 font-bold mr-2">1.</span>
                         Remove messages they deem inappropriate.
                       </div>
                       <div className="bg-gray-50 dark:bg-neutral-950/30 p-3 rounded border border-gray-200 dark:border-white/5">
-                         <span className="text-red-500 font-bold mr-2">2.</span>
+                         <span className="text-red-700 dark:text-red-500 font-bold mr-2">2.</span>
                          Remove users they deem disruptive to the CDN server.
                       </div>
                       <div className="bg-gray-50 dark:bg-neutral-950/30 p-3 rounded border border-gray-200 dark:border-white/5">
-                         <span className="text-red-500 font-bold mr-2">3.</span>
+                         <span className="text-red-700 dark:text-red-500 font-bold mr-2">3.</span>
                          Ignore anyone arguing with them about their choices.
                       </div>
                     </div>
@@ -516,7 +516,7 @@ export function RulesClient() {
                       <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('vanilla').join(', ')}</p>
                     </div>
                     <div className="pt-2">
-                         <a href="/features" className="text-xs text-red-500 hover:text-red-400 underline decoration-red-500/30 underline-offset-4">
+                         <a href="/features" className="text-xs text-red-700 hover:text-red-900 dark:text-red-500 dark:hover:text-red-400 underline decoration-red-500/30 underline-offset-4">
                             View Detailed System Features &rarr;
                          </a>
                     </div>
@@ -641,7 +641,7 @@ export function RulesClient() {
                         </li>
                         <li className="flex gap-2">
                           <span className="text-red-500">•</span>
-                          <span><strong>Dono Bases:</strong> Do not move into unoccupied &quot;premade&quot; bases. These are donation-based. Open a ticket in #support if interested.</span>
+                          <span><strong>Dono Bases:</strong> Do not move into unoccupied &quot;premade&quot; bases. These are set aside by staff. Open a ticket in #support if you are unsure about one.</span>
                         </li>
                       </ul>
                     </div>
@@ -661,7 +661,7 @@ export function RulesClient() {
                   </div>
                   <p className="text-sm text-gray-600 dark:text-neutral-400 leading-relaxed">
                     Uses custom <strong className="text-gray-900 dark:text-white">Yrtsk</strong> weapons split across 5 tiers.
-                    {' '}<span className="text-emerald-700 dark:text-emerald-400 font-semibold">Tiers 1–3</span> at the Trader,
+                    {' '}<span className="text-emerald-800 dark:text-emerald-300 font-semibold">Tiers 1–3</span> at the Trader,
                     {' '}<span className="text-violet-700 dark:text-violet-400 font-semibold">Tiers 4–5</span> Blackmarket only.
                     {' '}Tier 1 is the weakest — Tier <span className="text-amber-700 dark:text-amber-400 font-semibold">5</span> is the strongest.
                   </p>
@@ -786,7 +786,7 @@ export function RulesClient() {
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
                       <span className="w-5 h-5 rounded bg-rose-100 dark:bg-rose-900/20 border border-rose-300 dark:border-rose-500/40 flex items-center justify-center text-[10px] font-bold text-rose-500 dark:text-rose-400">~</span>
-                      <span className="text-xs font-bold text-rose-500 dark:text-rose-400">Other</span>
+                      <span className="text-xs font-bold text-rose-700 dark:text-rose-400">Other</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {['Etude','Reaper ScarH','RSASS Hogasswhoop','Sci-fi Glock','Sonata','Suite'].map(w => (
@@ -820,7 +820,7 @@ export function RulesClient() {
                     <h3 className="font-heading font-bold text-gray-900 dark:text-white">Dungeon Rules</h3>
                   </div>
                   <ul className="space-y-2.5 text-sm text-gray-600 dark:text-neutral-300">
-                    <li className="flex gap-3 rounded-md border border-red-500/30 bg-red-50 dark:bg-red-950/20 px-3 py-2"><span className="text-red-600 dark:text-red-400 shrink-0 font-bold">!</span><span><strong className="text-red-600 dark:text-red-300 uppercase tracking-wide">Death inside is final</strong> — there is <strong className="text-gray-900 dark:text-white">no TP back</strong> and <strong className="text-gray-900 dark:text-white">no admin assistance</strong>. That is part of the game, so make sure you bring something, <em>wink wink</em>, that can help save your loot.</span></li>
+                    <li className="flex gap-3 rounded-md border border-red-500/30 bg-red-50 dark:bg-red-950/20 px-3 py-2"><span className="text-red-600 dark:text-red-400 shrink-0 font-bold">!</span><span><strong className="text-red-700 dark:text-red-300 uppercase tracking-wide">Death inside is final</strong> — there is <strong className="text-gray-900 dark:text-white">no TP back</strong> and <strong className="text-gray-900 dark:text-white">no admin assistance</strong>. That is part of the game, so make sure you bring something, <em>wink wink</em>, that can help save your loot.</span></li>
                     <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">One Way In, One Way Out</strong> — entry is through the black door only. Exit is through the red door located somewhere inside the dungeon. It exists, but it is intentionally not obvious.</span></li>
                     <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">Punch Card Required</strong> — you must have a punch card to enter the dungeon.</span></li>
                     <li className="flex gap-2"><span className="text-red-500 shrink-0">›</span><span><strong className="text-gray-900 dark:text-white">One Group At A Time</strong> — only one group may be inside the dungeon at any time. Wait until they are fully out before your group enters.</span></li>

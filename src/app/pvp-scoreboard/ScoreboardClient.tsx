@@ -26,7 +26,7 @@ interface StatsResponse {
     totalKills: number;
     totalKillsPvPOnly: number;
     playersOnline: number;
-    longestShot: LongestShotRecord | null;
+    longestShot: Omit<LongestShotRecord, 'killerId'> | null;
   };
   topMarksmen: MarksmanRow[];
   recentKills: KillFeedEntry[];

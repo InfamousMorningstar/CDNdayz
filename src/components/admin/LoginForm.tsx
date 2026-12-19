@@ -5,7 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 interface LoginFormProps {
-    onLogin: (token: string) => void;
+    onLogin: () => void;
 }
 
 export default function LoginForm({ onLogin }: LoginFormProps) {
@@ -33,8 +33,8 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
             }
 
             // Login successful
-            onLogin(data.token);
             setPassword('');
+            onLogin();
         } catch {
             setError('An error occurred. Please try again.');
         } finally {

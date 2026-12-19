@@ -27,8 +27,9 @@ import {
   cachedLeaderboard,
   pvpServerIds,
 } from '@/lib/pvp-store';
+import { publicPlayerId } from '@/lib/session';
 import { aggregate, periodCutoff, formatAIDisplayName } from '@/lib/pvp-aggregate';
-import type { LeaderboardPeriod, PvPEvent } from '@/types/pvp';
+import type { LeaderboardPeriod, LongestShotRecord, PvPEvent } from '@/types/pvp';
 
 const VALID_PERIODS: LeaderboardPeriod[] = ['daily', 'weekly', 'monthly', 'alltime'];
 
@@ -46,14 +47,14 @@ interface LeaderboardPayload {
     totalKills: number;
     totalKillsPvPOnly: number;
     playersOnline: number;
-    longestShot: ReturnType<typeof aggregate>['longestShot'];
+    longestShot: Omit<LongestShotRecord, 'killerId'> | null;
   };
   topMarksmen: unknown[];
   recentKills: unknown[];
 }
 
 function buildRoster(agg: ReturnType<typeof aggregate>) {
-  return agg.players.slice(0, MAX_LIMIT).map((p, idx) => ({ ...p, rank: idx + 1 }));
+  return agg.players.slice(0, MAX_LIMIT).map((p, idx) => ({ ...p, playerId: publicPlayerId(p.playerId), rank: idx + 1 }));
 }
 
 /**
@@ -91,7 +92,7 @@ async function computeLeaderboard(
     .slice(0, 10)
     .map((p, idx) => ({
       rank: idx + 1,
-      playerId: p.playerId,
+      playerId: publicPlayerId(p.playerId),
       playerName: p.playerName,
       distance: p.longestShot,
       weapon: p.longestShotWeapon ?? 'Unknown',
@@ -109,15 +110,14 @@ async function computeLeaderboard(
       id: e.id,
       ts: e.ts,
       serverId: e.serverId,
-      killerId: e.killerId ?? '',
       killerName: e.killerIsAI ? formatAIDisplayName(e.killerFaction) : (e.killerName ?? 'Unknown'),
-      victimId: e.victimId ?? '',
       victimName: e.victimIsAI ? formatAIDisplayName(e.victimFaction) : (e.victimName ?? 'Unknown'),
       weapon: e.weapon ?? 'Unknown',
       distance: typeof e.distance === 'number' ? e.distance : null,
       headshot: e.headshot === true,
     }));
 
+  const record = agg.longestShot;
   return {
     generatedAt: now,
     eventCount: allEvents.length,
@@ -127,7 +127,10 @@ async function computeLeaderboard(
       totalKills: agg.totalKills,
       totalKillsPvPOnly: aggPvPOnly.totalKills,
       playersOnline: agg.playersOnline,
-      longestShot: agg.longestShot,
+      longestShot: record && {
+        distance: record.distance, killerName: record.killerName, victimName: record.victimName,
+        weapon: record.weapon, ts: record.ts, serverId: record.serverId,
+      },
     },
     topMarksmen,
     recentKills,

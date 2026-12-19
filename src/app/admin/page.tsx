@@ -7,22 +7,23 @@ import NewsEditor from '@/components/admin/NewsEditor';
 import WipeEditor from '@/components/admin/WipeEditor';
 
 export default function AdminPage() {
-  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [signedIn, setSignedIn] = useState<boolean>();
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const [activeTab, setActiveTab] = useState<'news' | 'wipe'>('news');
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after hydration
-    setToken(sessionStorage.getItem('admin-token'));
+    fetch('/api/admin/auth', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(data => setSignedIn(data.signedIn === true))
+      .catch(() => setSignedIn(false));
   }, []);
 
-  function login(value: string) {
-    sessionStorage.setItem('admin-token', value);
-    setToken(value);
-  }
-
-  function logout() {
-    sessionStorage.removeItem('admin-token');
-    setToken(null);
+  async function logout() {
+    // Only the server can clear the cookie, so don't claim success if it failed.
+    const response = await fetch('/api/admin/auth', { method: 'DELETE' }).catch(() => null);
+    setSignOutFailed(!response?.ok);
+    if (!response?.ok) return;
+    setSignedIn(false);
     setActiveTab('news');
   }
 
@@ -33,22 +34,23 @@ export default function AdminPage() {
         <h1>CDN administration</h1>
         <p>Publish community announcements and maintain the wipe schedule.</p>
       </header>
-      {token === undefined ? (
+      {signedIn === undefined ? (
         <p role="status" className="v2-list-note">Checking session…</p>
-      ) : token ? (
+      ) : signedIn ? (
         <div className="admin-workspace">
           <nav aria-label="Administration tools" className="admin-tools">
             <button type="button" aria-pressed={activeTab === 'news'} onClick={() => setActiveTab('news')}><Megaphone size={18} aria-hidden="true" /> Announcements</button>
             <button type="button" aria-pressed={activeTab === 'wipe'} onClick={() => setActiveTab('wipe')}><CalendarDays size={18} aria-hidden="true" /> Wipe dates</button>
             <button type="button" onClick={logout}><LogOut size={18} aria-hidden="true" /> Sign out</button>
+            {signOutFailed && <p role="alert">Could not sign out. Try again.</p>}
           </nav>
           <section aria-label={activeTab === 'news' ? 'Announcement editor' : 'Wipe date editor'}>
-            {activeTab === 'news' ? <NewsEditor token={token} /> : <WipeEditor token={token} />}
+            {activeTab === 'news' ? <NewsEditor /> : <WipeEditor />}
           </section>
         </div>
       ) : (
         <div className="admin-auth">
-          <LoginForm onLogin={login} />
+          <LoginForm onLogin={() => setSignedIn(true)} />
         </div>
       )}
     </div>

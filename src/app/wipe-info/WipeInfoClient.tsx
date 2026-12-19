@@ -76,9 +76,8 @@ export function WipeInfoClient() {
         </article>
         <article>
           <ShieldCheck size={26} aria-hidden="true" />
-          <h2>Donation protection</h2>
-          <p>If you donated for gear, a base, or a vehicle in the 30 days before a scheduled wipe, open a Discord ticket once the new season starts. Staff can verify the date and restore eligible perks.</p>
-          <p>The policy covers permanent store items such as clothing and vehicles. Used consumables may be ineligible.</p>
+          <h2>Donations and wipes</h2>
+          <p>A full wipe also clears any in-game thank-you from staff. If you received one in the 30 days before a wipe, open a Discord ticket once the new season starts and staff may be able to restore it.</p>
           <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL} className="v2-text-link">Get help on Discord <ArrowUpRight size={16} aria-hidden="true" /></DiscordLink>
         </article>
       </section>

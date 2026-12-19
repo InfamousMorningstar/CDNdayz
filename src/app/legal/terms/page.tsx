@@ -34,7 +34,7 @@ export default function TermsPage() {
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed">
                   The <strong>CDN DayZ Portal</strong> is an independent, community-driven project designed and maintained for the CDN DayZ community.
                 </p>
-                <ul className="list-disc pl-6 space-y-2 text-gray-500 dark:text-neutral-400 mt-4">
+                <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-neutral-400 mt-4">
                   <li>
                     <strong>Design & Code:</strong> The underlying code, design architecture, and frontend implementation are maintained for CDN DayZ operations and community use.
                   </li>
@@ -54,7 +54,7 @@ export default function TermsPage() {
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
                   This website is provided &quot;as is&quot; without any warranties. The CDN web team is not responsible for:
                 </p>
-                <ul className="list-disc pl-6 space-y-2 text-gray-500 dark:text-neutral-400 mt-4">
+                <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-neutral-400 mt-4">
                   <li>Temporary downtimes or interruptions in server status reporting.</li>
                   <li>Any inaccuracies in the data fetched from third-party APIs (Steam, Discord, Gamedig).</li>
                   <li>In-game issues, bans, or disputes, which should be directed to the CDN DayZ moderation team via Discord.</li>
@@ -68,12 +68,12 @@ export default function TermsPage() {
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
                   This website integrates with external services to provide functionality:
                 </p>
-                <ul className="list-disc pl-6 space-y-2 text-gray-500 dark:text-neutral-400 mt-4">
+                <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-neutral-400 mt-4">
                   <li><strong>Steam API:</strong> Used to fetch official game news and updates.</li>
                   <li><strong>Gamedig:</strong> Used to query live server status and player counts.</li>
                   <li><strong>Discord:</strong> Used for community communication and support tickets.</li>
                 </ul>
-                <p className="text-gray-500 dark:text-neutral-400 mt-4">
+                <p className="text-gray-700 dark:text-neutral-400 mt-4">
                   Usage of these services is subject to their respective Terms of Service.
                 </p>
               </section>
@@ -84,10 +84,10 @@ export default function TermsPage() {
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">4. Contact</h2>
                 <div className="bg-gray-50 dark:bg-neutral-950/50 p-6 rounded-lg border border-gray-200 dark:border-neutral-800 mt-4">
                   <p className="text-gray-600 dark:text-neutral-300 mb-4">
-                    <strong>For Website Issues:</strong> If you encounter bugs or technical errors on this site, please contact <a href="https://portfolio.ahmxd.net" target="_blank" rel="noopener noreferrer" className="text-red-400 hover:text-red-300 underline">Morningstar.0</a>.
+                    <strong>For Website Issues:</strong> If you encounter bugs or technical errors on this site, please contact <a href="https://portfolio.ahmxd.net" target="_blank" rel="noopener noreferrer" className="text-red-700 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 underline">Morningstar.0</a>.
                   </p>
                   <p className="text-gray-600 dark:text-neutral-300">
-                    <strong>For Server Issues:</strong> If you have issues with in-game griefing, bans, or donations, please open a ticket in the official <DiscordLink href={DISCORD_INVITE_URL} className="text-red-400 hover:text-red-300 underline">CDN Discord</DiscordLink>.
+                    <strong>For Server Issues:</strong> If you have issues with in-game griefing, bans, or donations, please open a ticket in the official <DiscordLink href={DISCORD_INVITE_URL} className="text-red-700 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 underline">CDN Discord</DiscordLink>.
                   </p>
                 </div>
               </section>

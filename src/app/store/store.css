@@ -124,55 +124,7 @@
 .store-restriction svg { flex-shrink: 0; color: var(--store-accent); }
 .store-restriction strong { color: var(--v2-ink); }
 .store-body h2 { font-size: clamp(1.55rem, 3.3vw, 2.5rem); font-weight: 740; letter-spacing: -.055em; line-height: 1.04; }
-.store-catalog { scroll-margin-top: calc(var(--v2-nav-height) + 25px); }
-.store-restriction + .store-catalog { margin-top: -10px; }
-.store-category-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; margin: 18px 0 12px; }
-.store-category-list button {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 7px 6px;
-  border: 1px solid var(--v2-line);
-  border-radius: 7px;
-  background: var(--v2-surface);
-  color: var(--v2-muted);
-  font-size: .8rem;
-  font-weight: 650;
-  text-align: left;
-}
-.store-category-list button svg { flex-shrink: 0; }
-.store-category-list button:is(:hover, [aria-pressed='true']) { color: var(--store-accent); border-color: var(--store-accent); }
-.store-category-list button[aria-pressed='true'] { background: var(--store-panel); }
-.store-catalog-display {
-  --category-start: #f0e9ff;
-  --category-end: #dfd4f6;
-  --category-ink: #55448e;
-  display: grid;
-  grid-template-columns: minmax(0, .95fr) minmax(0, 1.2fr);
-  overflow: hidden;
-  min-height: 243px;
-  border: 1px solid var(--v2-line);
-  border-radius: 13px;
-  background: var(--v2-surface);
-}
-.store-catalog-display[data-category='dayz-vehicles'] { --category-start: #e9f0ff; --category-end: #cbdbfb; --category-ink: #365e9d; }
-.store-catalog-display[data-category='items'] { --category-start: #edf6eb; --category-end: #d0e7d0; --category-ink: #366c48; }
-.store-catalog-display[data-category='custom-bases'] { --category-start: #fff2e8; --category-end: #f6d6c3; --category-ink: #925336; }
-.store-catalog-display[data-category='scifi-gear'] { --category-start: #fbeaff; --category-end: #ebd1f4; --category-ink: #804589; }
-.store-catalog-display[data-category='scifi-base-items'] { --category-start: #e9faf8; --category-end: #c8eae7; --category-ink: #316c68; }
-.store-category-art {
-  display: grid;
-  min-height: 190px;
-  place-items: center;
-  background: radial-gradient(ellipse at 52% 28%, var(--category-start) 5%, var(--category-end) 91%);
-}
-.store-category-symbol { display: grid; place-items: center; width: clamp(102px, 15vw, 166px); aspect-ratio: 1; border: 1px solid #ffffffb0; border-radius: 26%; background: #fff6; color: var(--category-ink); transform: perspective(480px) rotateX(11deg) rotateY(-13deg) rotateZ(-8deg); box-shadow: 2px 5px 0 color-mix(in srgb, var(--category-ink) 37%, var(--category-end)), 9px 17px 22px color-mix(in srgb, var(--category-ink) 30%, transparent); }
-.store-category-symbol svg { width: 52%; height: auto; }
-.store-category-copy { display: grid; align-content: center; padding: clamp(22px, 4.5vw, 54px); }
-.store-category-copy h3 { font-size: clamp(1.65rem, 3.8vw, 2.9rem); font-weight: 725; line-height: 1; letter-spacing: -.058em; }
-.store-category-copy p { margin: 9px 0 15px; max-width: 385px; color: var(--v2-muted); line-height: 1.55; }
+.store-page h2 { scroll-margin-top: calc(var(--v2-nav-height) + 25px); }
 
 .store-checkout {
   display: grid;
@@ -199,17 +151,9 @@
 .store-payment dt span { color: var(--store-accent); font-size: .8rem; font-weight: 620; }
 .store-payment-address { color: var(--store-accent); font-weight: 650; overflow-wrap: anywhere; user-select: all; }
 
-@media (max-width: 870px) {
-  .store-category-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media (max-width: 625px) {
   .store-hero-grid { min-height: 0; padding-top: 11px; }
   .store-checkout, .store-information { grid-template-columns: minmax(0, 1fr); }
-  .store-catalog-display { grid-template-columns: minmax(0, 1fr); }
-  .store-category-art { min-height: 152px; }
-}
-@media (max-width: 380px) {
-  .store-category-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .store-case { transform: rotateX(-21deg) rotateY(-30deg) rotateZ(7deg); transition: none; }

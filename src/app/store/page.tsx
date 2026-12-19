@@ -1,14 +1,13 @@
-import { ArrowDown, ExternalLink, Package, ShieldAlert } from 'lucide-react';
+import { ArrowDown, ExternalLink, HeartHandshake, Package } from 'lucide-react';
 import type { Metadata } from 'next';
 import { DepthScene } from '@/components/motion/DepthScene';
-import { StoreCatalogTabs } from '@/components/store/StoreCatalogTabs';
 import { DiscordLink } from '@/components/ui/DiscordLink';
-import { DISCORD_INVITE_URL, DISCORD_STORE_CHANNEL_URL, DISCORD_SUPPORT_CHANNEL_URL } from '@/lib/links';
+import { DISCORD_INVITE_URL, DISCORD_SUPPORT_CHANNEL_URL } from '@/lib/links';
 import './store.css';
 
 export const metadata: Metadata = {
-  title: 'Donation Store', alternates: { canonical: '/store' },
-  description: 'Support the server and get exclusive perks. All donations go directly to server upkeep and development.',
+  title: 'Support CDN', alternates: { canonical: '/store' },
+  description: 'Make a voluntary donation to help cover the cost of running the CDN DayZ servers.',
 };
 
 export default function StorePage() {
@@ -17,11 +16,11 @@ export default function StorePage() {
       <header className="store-hero">
         <div className="v2-shell store-hero-grid">
           <div className="store-hero-copy">
-            <h1>Donation store.</h1>
-            <p>Support CDN’s DayZ servers and explore in-game rewards for your next run.</p>
+            <h1>Support CDN.</h1>
+            <p>Our servers are free to play. If you enjoy them, a voluntary donation helps keep them running.</p>
             <div className="store-actions">
-              <a href="#store-catalog" className="store-button store-button-primary">Browse rewards <ArrowDown size={16} aria-hidden="true" /></a>
-              <DiscordLink href={DISCORD_STORE_CHANNEL_URL} className="store-button store-button-secondary">Open a ticket <ExternalLink size={15} aria-hidden="true" /></DiscordLink>
+              <a href="#store-donate-title" className="store-button store-button-primary">How to donate <ArrowDown size={16} aria-hidden="true" /></a>
+              <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL} className="store-button store-button-secondary">Ask a question <ExternalLink size={15} aria-hidden="true" /></DiscordLink>
             </div>
           </div>
           <DepthScene className="store-case-scene" aria-hidden="true">
@@ -41,53 +40,47 @@ export default function StorePage() {
 
       <div className="v2-shell store-body">
         <div className="store-restriction">
-          <ShieldAlert size={19} aria-hidden="true" />
-          <p><strong>Standard servers only.</strong> Donation items and spawned gear are unavailable on Hardcore servers.</p>
+          <HeartHandshake size={19} aria-hidden="true" />
+          <p><strong>A donation is a gift, not a purchase.</strong> You never need to donate to play, and nothing is sold here.</p>
         </div>
-
-        <StoreCatalogTabs />
 
         <section className="store-checkout" aria-labelledby="store-donate-title">
           <div className="store-checkout-intro">
             <h2 id="store-donate-title">How to donate</h2>
-            <p>Arrange your donation and rewards through a Discord ticket.</p>
-            <DiscordLink href={DISCORD_STORE_CHANNEL_URL} className="store-button store-button-primary">Open a ticket on Discord <ExternalLink size={15} aria-hidden="true" /></DiscordLink>
+            <p>Give any amount you like. Questions are welcome in a Discord ticket.</p>
+            <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL} className="store-button store-button-primary">Open a ticket on Discord <ExternalLink size={15} aria-hidden="true" /></DiscordLink>
           </div>
           <ol className="store-steps">
-            <li><DiscordLink href={DISCORD_INVITE_URL}>Join the CDN Discord server</DiscordLink>.</li>
-            <li>Open a ticket in the <DiscordLink href={DISCORD_STORE_CHANNEL_URL}>store channel</DiscordLink>.</li>
-            <li>Tell the team which items you’d like and how you plan to pay.</li>
+            <li>Choose one of the <a href="#store-payment-title">ways to donate</a> below.</li>
+            <li>Send any amount you are comfortable with.</li>
+            <li>If something went wrong, open a ticket on the <DiscordLink href={DISCORD_INVITE_URL}>CDN Discord server</DiscordLink>.</li>
           </ol>
         </section>
 
         <div className="store-information">
           <section aria-labelledby="store-rules-title">
-            <h2 id="store-rules-title">Donation policies</h2>
+            <h2 id="store-rules-title">About donations</h2>
             <dl className="store-policy-list">
               <div>
-                <dt>PvE server rules</dt>
-                <dd>Player-to-player damage is disabled. Use reward equipment and vehicles against environmental threats and AI challenges.</dd>
+                <dt>What they support</dt>
+                <dd>Donations help cover the cost of running and maintaining the servers, including mods.</dd>
               </div>
               <div>
-                <dt>Wipe rollover</dt>
-                <dd>Items last for a full wipe. Donations made in the last month before a wipe roll over automatically.</dd>
+                <dt>In-game thank-yous</dt>
+                <dd>Staff may offer you an in-game gift as a thank-you, and you are welcome to say what you would like. Gifts are up to staff, are not guaranteed and have no cash value. They can be lost in a wipe and are not available on Hardcore servers.</dd>
               </div>
               <div>
-                <dt>One donation, multiple servers</dt>
-                <dd>Open a ticket to extend your items to other eligible CDN servers you play on at no extra cost.</dd>
+                <dt>Sent one by mistake?</dt>
+                <dd>Donations are generally non-refundable, but tell us soon in the <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL}>support channel</DiscordLink> and we will try to help.</dd>
               </div>
               <div>
-                <dt>Flexible support</dt>
-                <dd>Smaller donations are welcome. Open a ticket in the <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL}>support channel</DiscordLink> to discuss available rewards.</dd>
-              </div>
-              <div>
-                <dt>Where donations go</dt>
-                <dd>All donations go directly to running and maintaining the servers and funding new mods.</dd>
+                <dt>Same rules for everyone</dt>
+                <dd>Donating does not change how the server rules apply to you.</dd>
               </div>
             </dl>
           </section>
           <section aria-labelledby="store-payment-title">
-            <h2 id="store-payment-title">Payment methods</h2>
+            <h2 id="store-payment-title">Ways to donate</h2>
             <dl className="store-policy-list">
               <div className="store-payment">
                 <dt>PayPal Friends &amp; Family <span>Preferred</span></dt>
@@ -95,11 +88,7 @@ export default function StorePage() {
               </div>
               <div>
                 <dt>Cash App, Zelle, Venmo, and more</dt>
-                <dd>Ask for payment details in the <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL}>support channel</DiscordLink>.</dd>
-              </div>
-              <div>
-                <dt>Proof of payment</dt>
-                <dd>Always open a ticket when you make a payment so the team can verify it. Include a screenshot of the transaction if you can.</dd>
+                <dd>Ask for details in the <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL}>support channel</DiscordLink>.</dd>
               </div>
             </dl>
           </section>

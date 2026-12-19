@@ -1,4 +1,4 @@
-import { issueAdminSession, matchesSecret } from '@/lib/session';
+import { adminCookie, isSameOrigin, issueAdminSession, matchesSecret, verifyAdminSession } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 
 const MAX_FAILURES = 5;
@@ -38,7 +38,22 @@ async function retryAfter(ip: string, valid: boolean): Promise<number> {
     return 0;
 }
 
+/** The page cannot read the HttpOnly cookie, so it asks whether it is signed in. */
+export async function GET(request: NextRequest) {
+    return NextResponse.json(
+        { signedIn: await verifyAdminSession(request) },
+        { headers: { 'Cache-Control': 'private, no-store' } }
+    );
+}
+
+/** Sign out. */
+export async function DELETE(request: NextRequest) {
+    if (!isSameOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return NextResponse.json({ signedIn: false }, { headers: { 'Set-Cookie': adminCookie() } });
+}
+
 export async function POST(request: NextRequest) {
+    if (!isSameOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     try {
         const { password } = await request.json();
 
@@ -74,7 +89,7 @@ export async function POST(request: NextRequest) {
 
         const token = await issueAdminSession();
 
-        return NextResponse.json({ token }, { status: 200 });
+        return NextResponse.json({ signedIn: true }, { headers: { 'Set-Cookie': adminCookie(token) } });
     } catch {
         return NextResponse.json(
             { error: 'Authentication failed' },

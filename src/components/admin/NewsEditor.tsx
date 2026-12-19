@@ -12,10 +12,6 @@ export type NewsItem = {
     publishedAt?: string;
 };
 
-interface NewsEditorProps {
-    token: string;
-}
-
 const MAX_MESSAGE_LENGTH = 200;
 
 function formatDisplayDate(item: NewsItem): string | undefined {
@@ -44,7 +40,7 @@ const EXAMPLE_MESSAGE: NewsItem = {
     publishedAt: '2026-03-30T21:00:00.000Z',
 };
 
-export default function NewsEditor({ token }: NewsEditorProps) {
+export default function NewsEditor() {
     const [news, setNews] = useState<NewsItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
@@ -112,7 +108,6 @@ export default function NewsEditor({ token }: NewsEditorProps) {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`,
                 },
                 body: JSON.stringify(updatedNews),
             });

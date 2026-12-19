@@ -31,12 +31,12 @@ export default function PrivacyPage() {
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
                   You can browse servers, read guides and use the planning tools without an account.
                 </p>
-                <ul className="list-disc pl-6 space-y-2 text-gray-500 dark:text-neutral-400 mt-4">
+                <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-neutral-400 mt-4">
                   <li>
                     <strong>Server Queries:</strong> We use public APIs (like Gamedig) to fetch server status (player count, uptime). This does not log or track individual player IPs or session data.
                   </li>
                   <li>
-                    <strong>PvP scoreboard</strong> uses game server logs, including player names, game identifiers, combat events and connection times, to show rankings and activity.
+                    <strong>PvP scoreboard</strong> uses game server logs, including player names, game identifiers, combat events and connection times, to show rankings and activity. Game identifiers are replaced with a short code before anything is published. To have your scoreboard data removed, open a ticket on our Discord.
                   </li>
                   <li>
                     <strong>Steam updates</strong> come from Steam’s public news feed.
@@ -54,9 +54,9 @@ export default function PrivacyPage() {
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
                   This website uses minimal browser storage for essential functionality:
                 </p>
-                <ul className="list-disc pl-6 space-y-2 text-gray-500 dark:text-neutral-400 mt-4">
+                <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-neutral-400 mt-4">
                   <li>
-                    <strong>Browser storage</strong> keeps your theme preferences, favorite servers and saved base plan on this device. The admin editor uses session storage for staff sign-in.
+                    <strong>Browser storage</strong> keeps your theme preferences, favorite servers and saved base plan on this device. When staff sign in to the admin editor, one necessary cookie keeps them signed in for up to an hour. Visitors do not receive it.
                   </li>
                   <li>
                     <strong>Analytics:</strong> We use Vercel Analytics. The optional XAM map is served by a third party and may include its own ads and cookies.
@@ -93,7 +93,7 @@ export default function PrivacyPage() {
                   This policy is effective as of 2026 and may be updated periodically. Your continued use of the website constitutes acceptance of any changes.
                 </p>
                 <p className="text-gray-600 dark:text-neutral-300 leading-relaxed mt-4">
-                  For questions regarding this policy or the website&apos;s data practices, please contact <a href="https://portfolio.ahmxd.net" target="_blank" rel="noopener noreferrer" className="text-red-400 hover:text-red-300 underline">Morningstar.0</a> or the CDN Administration on <DiscordLink href={DISCORD_INVITE_URL} className="text-red-400 hover:text-red-300 underline">Discord</DiscordLink>.
+                  For questions regarding this policy or the website&apos;s data practices, please contact <a href="https://portfolio.ahmxd.net" target="_blank" rel="noopener noreferrer" className="text-red-700 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 underline">Morningstar.0</a> or the CDN Administration on <DiscordLink href={DISCORD_INVITE_URL} className="text-red-700 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 underline">Discord</DiscordLink>.
                 </p>
               </section>
 

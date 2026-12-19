@@ -279,7 +279,7 @@ export default function BuildingRulesPage() {
                 <p className="text-gray-500 dark:text-neutral-400 text-sm mb-3">
                   Available at the Building Trader. Place them anywhere within build rules.
                 </p>
-                <div className="flex items-center gap-2 text-amber-500 text-xs font-bold border border-amber-500/20 bg-amber-500/5 p-2 rounded">
+                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-500 text-xs font-bold border border-amber-500/20 bg-amber-500/5 p-2 rounded">
                   <AlertTriangle size={12} />
                   <span>Be careful with placement - they do not break down well!</span>
                 </div>
@@ -329,10 +329,10 @@ export default function BuildingRulesPage() {
                  <div className="text-gray-500 dark:text-neutral-400 text-xs leading-relaxed space-y-2">
                    <p>
                      You may come across slightly larger, sometimes fancier “premade” bases, which have not been occupied/claimed. 
-                     <strong className="text-gray-900 dark:text-white"> Do not move into them.</strong> These are donation-based and may already be pre-claimed.
+                     <strong className="text-gray-900 dark:text-white"> Do not move into them.</strong> These are set aside by staff and may already be claimed.
                    </p>
                    <p>
-                     If you are interested, please make a ticket to chat with an Admin/Mod.
+                     If you are unsure whether one is free, please make a ticket to chat with an Admin/Mod.
                    </p>
                  </div>
               </div>

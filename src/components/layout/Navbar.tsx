@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Hammer, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Compass, Crosshair,
-  Map, Menu, Moon, Package, RadioTower, RefreshCw, ScrollText, ShoppingBag,
+  Map, Menu, Moon, Package, RadioTower, RefreshCw, ScrollText, HeartHandshake,
   Sun, TentTree, Wrench, X,
 } from 'lucide-react';
 import { useTheme } from '@/components/layout/ThemeProvider';
@@ -29,7 +29,7 @@ const resourceLinks = [
   { href: '/wipe-info', label: 'Wipe schedule', icon: RefreshCw },
   { href: '/dayz-error-codes', label: 'Error help', icon: Wrench },
   { href: '/pvp-scoreboard', label: 'PvP scoreboard', icon: Crosshair },
-  { href: '/store', label: 'Store', icon: ShoppingBag },
+  { href: '/store', label: 'Support CDN', icon: HeartHandshake },
 ];
 
 export function Navbar() {

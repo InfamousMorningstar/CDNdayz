@@ -13,11 +13,7 @@ export type WipeDates = {
     notes: string;
 };
 
-interface WipeEditorProps {
-    token: string;
-}
-
-export default function WipeEditor({ token }: WipeEditorProps) {
+export default function WipeEditor() {
     const [isLoading, setIsLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -85,7 +81,6 @@ export default function WipeEditor({ token }: WipeEditorProps) {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`,
                 },
                 body: JSON.stringify(updatedWipeDates),
             });

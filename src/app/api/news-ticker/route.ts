@@ -1,4 +1,4 @@
-import { verifyAdminToken } from '@/lib/session';
+import { verifyAdminSession } from '@/lib/session';
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import { join } from 'path';
@@ -100,8 +100,8 @@ export async function GET(request: Request) {
 
 export async function PUT(request: NextRequest) {
     try {
-        // Verify admin token
-        if (!await verifyAdminToken(request)) {
+        // Verify admin session
+        if (!await verifyAdminSession(request)) {
             return NextResponse.json(
                 { error: 'Unauthorized' },
                 { status: 401 }

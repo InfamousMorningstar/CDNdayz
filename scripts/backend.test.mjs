@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { promises as fs } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { issueAdminSession } from '../src/lib/session.ts';
+import { adminCookie, issueAdminSession } from '../src/lib/session.ts';
 
 delete process.env.KV_REST_API_URL;
 delete process.env.KV_REST_API_TOKEN;
@@ -44,9 +44,40 @@ const request = (body, headers = {}) => new Request('http://localhost/', {
   method: 'POST', body: JSON.stringify(body), headers,
 });
 
+const sameOrigin = { origin: 'http://localhost', host: 'localhost' };
+const adminHeaders = async () => ({ ...sameOrigin, cookie: adminCookie(await issueAdminSession()).split(';')[0] });
+
+test('the admin cookie is hidden from scripts, and other sites cannot use it', async t => {
+  const { GET, POST, DELETE } = await import('../src/app/api/admin/auth/route.ts');
+  const { PUT } = await import('../src/app/api/news-ticker/route.ts');
+  const write = t.mock.method(fs, 'writeFile', async () => {});
+  const signIn = await POST(request({ password: 'correct' }, { ...sameOrigin, 'x-forwarded-for': '192.0.2.9' }));
+  const set = signIn.headers.get('set-cookie');
+  assert.match(set, /^cdn-admin=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=3600$/);
+  assert.deepEqual(await signIn.json(), { signedIn: true });
+  const cookie = set.split(';')[0];
+  const status = async headers => (await (await GET(new Request('http://localhost/', { headers }))).json()).signedIn;
+  assert.equal(await status({ cookie }), true);
+  assert.equal(await status({}), false);
+  const save = headers => PUT(request([{ id: 1, type: 'info', message: 'Hi' }], headers));
+  assert.equal((await save({ ...sameOrigin, cookie })).status, 200);
+  for (const headers of [{ cookie }, { cookie, host: 'localhost', origin: 'null' },
+    { cookie, host: 'localhost', origin: 'https://evil.example' }, sameOrigin,
+    { ...sameOrigin, authorization: 'Bearer ' + cookie.split('=')[1] }]) {
+    assert.equal((await save(headers)).status, 401);
+  }
+  assert.equal(write.mock.callCount(), 1);
+  assert.equal((await DELETE(new Request('http://localhost/', { method: 'DELETE' }))).status, 403);
+  const signOut = await DELETE(new Request('http://localhost/', { method: 'DELETE', headers: sameOrigin }));
+  assert.match(signOut.headers.get('set-cookie'), /^cdn-admin=; .*Max-Age=0/);
+  t.after(() => { process.env.NODE_ENV = 'test'; });
+  process.env.NODE_ENV = 'production';
+  assert.match(adminCookie('x'), /^__Host-cdn-admin=x; Path=\/; HttpOnly; SameSite=Strict; Max-Age=3600; Secure$/);
+});
+
 test('login throttles the first forwarded IP for 15 minutes, including correct guesses', async t => {
   const { POST } = await import('../src/app/api/admin/auth/route.ts');
-  const login = (password, ip) => POST(request({ password }, { 'x-forwarded-for': ip, 'x-real-ip': '192.0.2.2' }));
+  const login = (password, ip) => POST(request({ password }, { ...sameOrigin, 'x-forwarded-for': ip, 'x-real-ip': '192.0.2.2' }));
   const now = Date.now();
   t.mock.method(Date, 'now', () => now);
   for (let i = 0; i < 5; i++) assert.equal((await login('bad', '192.0.2.1, proxy')).status, 401);
@@ -62,7 +93,7 @@ test('admin writes reject excessive arrays and strings before persistence', asyn
   const { PUT: news } = await import('../src/app/api/news-ticker/route.ts');
   const { PUT: dates } = await import('../src/app/api/wipe-dates/route.ts');
   const write = t.mock.method(fs, 'writeFile', async () => {});
-  const headers = { authorization: 'Bearer ' + await issueAdminSession() };
+  const headers = await adminHeaders();
   for (const data of [Array(51).fill({ message: 'hi' }), [{ message: 'x'.repeat(501) }], [{ message: 'hi', date: 'x'.repeat(501) }]]) {
     assert.equal((await news(request(data, headers))).status, 400);
   }
@@ -73,7 +104,7 @@ test('admin writes reject excessive arrays and strings before persistence', asyn
 });
 
 test('admin reads skip the CDN cache, public reads go stale for at most two minutes', async t => {
-  const headers = { authorization: 'Bearer ' + await issueAdminSession() };
+  const headers = await adminHeaders();
   const files = new Map();
   t.mock.method(fs, 'writeFile', async (path, text) => { files.set(path, text); });
   t.mock.method(fs, 'readFile', async path => files.get(path));
@@ -232,6 +263,21 @@ test('concurrent PvP batches dedupe by ID, keep timestamp order and share one st
   assert.equal(new Set(payloads.map(p => p.generatedAt)).size, 1);
   assert.equal(payloads[0].players.length, 1);
   assert.equal(payloads[1].period, 'daily');
+});
+
+test('public stats never contain a game ID', async () => {
+  const { ingestEvents } = await import('../src/lib/pvp-store.ts');
+  const { GET } = await import('../src/app/api/pvp/stats/route.ts');
+  const base = { serverId: 'bitterroot', kind: 'kill', killerId: 'RAW-KILLER-ID', killerName: 'Ann',
+    victimId: 'RAW-VICTIM-ID', victimName: 'Bob', weapon: 'M4A1', distance: 120 };
+  await ingestEvents('bitterroot', [1, 2].map(n => ({ ...base, id: 'public-' + n, ts: Date.now() - n * 1000 })));
+  const body = await (await GET({ nextUrl: new URL('http://localhost/?period=monthly') })).json();
+  assert.doesNotMatch(JSON.stringify(body), /RAW-|killerId|victimId/);
+  const ann = body.players.find(p => p.playerName === 'Ann');
+  assert.match(ann.playerId, /^[0-9a-f]{12}$/);
+  assert.equal(ann.kills, 2);
+  assert.equal(body.topMarksmen[0].playerId, ann.playerId);
+  assert.equal(body.overall.longestShot.killerName, 'Ann');
 });
 
 test('the PvP cap retains the newest 25,000 events and dedupes beyond the former ring', async () => {
