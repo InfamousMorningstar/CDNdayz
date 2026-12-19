@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Crosshair, Medal } from 'lucide-react';
+import { usePolling } from '@/hooks/usePolling';
 import type { LeaderboardPeriod } from '@/types/pvp';
 
 const utcTimestamp = new Intl.DateTimeFormat('en-GB', {
@@ -143,7 +144,7 @@ export interface MarksmanRow {
   ts: number;
 }
 
-export interface LongestShotInfo {
+interface LongestShotInfo {
   distance: number;
   killerName: string;
   victimName: string;
@@ -152,7 +153,7 @@ export interface LongestShotInfo {
   serverId: string;
 }
 
-export function MarksmanshipPanel({ record, marksmen }: { record: LongestShotInfo | null; marksmen: MarksmanRow[] }) {
+export function MarksmanshipPanel({ record, marksmen, emptyMessage }: { record: LongestShotInfo | null; marksmen: MarksmanRow[]; emptyMessage?: string }) {
   return (
     <>
       <section className="pvp-record" aria-labelledby="pvp-record-title">
@@ -167,7 +168,7 @@ export function MarksmanshipPanel({ record, marksmen }: { record: LongestShotInf
               <div><dt>Recorded</dt><dd><time dateTime={new Date(record.ts).toISOString()}>{utcTimestamp.format(record.ts)} UTC</time></dd></div>
             </dl>
           </>
-        ) : <p className="pvp-record-empty">No long-range engagements recorded for this period.</p>}
+        ) : <p className="pvp-record-empty">{emptyMessage ?? 'No long-range engagements recorded for this period.'}</p>}
       </section>
       <section className="pvp-side-card" aria-labelledby="pvp-marksmen-title">
         <div className="pvp-side-heading"><Medal size={17} aria-hidden="true" /><h2 id="pvp-marksmen-title">Top marksmen</h2></div>
@@ -181,7 +182,7 @@ export function MarksmanshipPanel({ record, marksmen }: { record: LongestShotInf
               </li>
             ))}
           </ol>
-        ) : <p className="pvp-side-empty">No marksman records available.</p>}
+        ) : <p className="pvp-side-empty">{emptyMessage ?? 'No marksman records available.'}</p>}
       </section>
     </>
   );
@@ -222,24 +223,16 @@ export interface KillFeedEntry {
 function relativeAge(ts: number, now: number | null) {
   if (now === null) return utcTimestamp.format(ts) + ' UTC';
   const seconds = Math.max(0, Math.floor((now - ts) / 1000));
-  if (seconds < 60) return seconds + 's ago';
+  if (seconds < 60) return 'Just now';
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return minutes + 'm ago';
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? hours + 'h ago' : Math.floor(hours / 24) + 'd ago';
 }
 
-export function KillFeed({ entries }: { entries: KillFeedEntry[] }) {
+export function KillFeed({ entries, emptyMessage }: { entries: KillFeedEntry[]; emptyMessage?: string }) {
   const [now, setNow] = useState<number | null>(null);
-  const hasEntries = entries.length > 0;
-
-  useEffect(() => {
-    if (!hasEntries) return;
-    const tick = () => setNow(Date.now());
-    tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
-  }, [hasEntries]);
+  usePolling(() => setNow(Date.now()), 30_000);
 
   return (
     <section className="pvp-feed" aria-labelledby="pvp-feed-title">
@@ -266,7 +259,7 @@ export function KillFeed({ entries }: { entries: KillFeedEntry[] }) {
             );
           })}
         </ul>
-      ) : <p className="pvp-side-empty">No confirmed kills logged for this period.</p>}
+      ) : <p className="pvp-side-empty">{emptyMessage ?? 'No confirmed kills logged for this period.'}</p>}
     </section>
   );
 }

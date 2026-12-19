@@ -56,7 +56,7 @@
   background: #39352b;
   box-shadow: 0 22px 45px -25px #15100ada;
   transform: rotateX(var(--depth-y, 0deg)) rotateY(var(--depth-x, 0deg));
-  transition: transform 650ms cubic-bezier(.2,.8,.2,1);
+  transition: var(--scene-motion);
 }
 
 .mod-catalog-photo img { object-fit: cover; object-position: 52% center; }

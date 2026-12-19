@@ -3,7 +3,7 @@
 import type { PointerEvent } from 'react';
 
 function positionSpotlight(event: PointerEvent<HTMLAnchorElement>) {
-  if (event.pointerType === 'touch') return;
+  if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const { offsetX, offsetY } = event.nativeEvent;
   event.currentTarget.style.setProperty('--credit-x', `${offsetX}px`);
   event.currentTarget.style.setProperty('--credit-y', `${offsetY}px`);

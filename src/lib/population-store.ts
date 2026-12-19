@@ -1,33 +1,11 @@
-/**
- * population-store.ts
- *
- * Stores population snapshots in Vercel KV (Redis-backed).
- * Falls back to in-memory storage when KV is not configured
- * (useful for local development).
- *
- * TO SWAP IN A DIFFERENT BACKEND (e.g. Supabase, Postgres):
- *   Implement the same three exported functions using your driver,
- *   and the rest of the app requires zero changes.
- */
-
+import { getKV } from '@/lib/kv';
 import { servers } from '@/lib/servers';
 import { hasPopulationIngestKey } from '@/lib/ingest-auth';
 import { readCounts, combineHistory, STEP } from './population-engine';
 import type { PopulationSnapshot } from '@/types/intelligence';
-import type { VercelKV } from '@vercel/kv';
+export { getStoreInfo as getPopulationStoreInfo } from '@/lib/kv';
 
-// Maximum raw snapshots kept per server to prevent unbounded growth.
-// At a 5-minute collection interval this gives ~7 days of full-resolution
-// data. Anything older is served from the hourly rollup below, which
-// getSnapshots() splices in seamlessly — so longer ranges (30d/1y) still
-// render, just at hourly granularity, which is all a chart that wide can
-// show anyway.
-//
-// This cap is deliberately tight because every saveSnapshot() reads and
-// rewrites the whole array: at the previous 60 days of retention that meant
-// parsing and re-serialising ~17k objects per server per run, 288 runs a day.
-// That JSON work is pure active CPU and was the dominant cost of the
-// snapshot cron. Raising this back up re-inflates that cost linearly.
+// Keep a week of five-minute readings and a year of hourly summaries.
 const MAX_SNAPSHOTS_PER_SERVER = 2_016;
 const MAX_HOURLY_AGG_PER_SERVER = 8_760; // 24 * 365
 
@@ -39,10 +17,6 @@ const memoryStore = new Map<string, PopulationSnapshot[]>();
 const memoryHourlyStore = new Map<string, HourlyAggregate[]>();
 const memoryCurrentHourStore = new Map<string, HourlyAggregate>();
 
-// ── KV client (lazily initialised) ────────────────────────────────────────
-// We use `false` as a sentinel to avoid retrying bad configs on every call.
-type KVClient = Pick<VercelKV, 'get' | 'mget' | 'eval'>;
-
 interface HourlyAggregate {
   hourStart: number;
   serverId: string;
@@ -53,36 +27,6 @@ interface HourlyAggregate {
   onlineCount: number;
   restartingCount: number;
   offlineCount: number;
-}
-
-let kvClient: KVClient | false | null = null;
-let kvUnavailableReason: string | null = null;
-
-export interface PopulationStoreInfo {
-  backend: 'kv' | 'memory';
-  kvConfigured: boolean;
-  reason?: string;
-}
-
-async function getKV(): Promise<KVClient | false> {
-  if (kvClient !== null) return kvClient;
-
-  if (!process.env.KV_REST_API_URL || !process.env.KV_REST_API_TOKEN) {
-    kvUnavailableReason = 'KV_REST_API_URL or KV_REST_API_TOKEN is missing';
-    kvClient = false;
-    return false;
-  }
-
-  try {
-    const { kv } = await import('@vercel/kv');
-    kvUnavailableReason = null;
-    kvClient = kv as unknown as KVClient;
-    return kvClient;
-  } catch (err) {
-    kvUnavailableReason = err instanceof Error ? err.message : 'Failed to load @vercel/kv';
-    kvClient = false;
-    return false;
-  }
 }
 
 function storeKey(serverId: string): string {
@@ -174,23 +118,6 @@ function hourlyToSnapshots(hourly: HourlyAggregate[]): PopulationSnapshot[] {
   }));
 }
 
-export async function getPopulationStoreInfo(): Promise<PopulationStoreInfo> {
-  const kv = await getKV();
-  const kvConfigured = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
-
-  if (kv) {
-    return { backend: 'kv', kvConfigured };
-  }
-
-  return {
-    backend: 'memory',
-    kvConfigured,
-    reason: kvUnavailableReason ?? 'Falling back to memory store',
-  };
-}
-
-// ── Public API ─────────────────────────────────────────────────────────────
-
 // Commit the slot and its raw/hourly writes together. An overlapping collector
 // either skips this slot or re-reads if another slot won the race.
 const SAVE_SNAPSHOT = `
@@ -210,7 +137,6 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolea
   const currentKey = currentHourKey(snapshot.serverId);
   const slot = Math.floor(snapshot.timestamp / STEP);
   const inSlot = (row: PopulationSnapshot) => Math.floor(row.timestamp / STEP) === slot;
-  const kvConfigured = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
 
   if (kv) {
     try {
@@ -257,16 +183,6 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolea
     }
   }
 
-  // In production, if KV is configured but unavailable, fail fast so schedulers
-  // surface the issue instead of silently reporting successful in-memory writes.
-  if (process.env.NODE_ENV === 'production' && kvConfigured) {
-    throw new Error(
-      `[population-store] KV is configured but unavailable. Reason: ${
-        kvUnavailableReason ?? 'unknown'
-      }`,
-    );
-  }
-
   // In-memory fallback — mirrors the sealed/current split above.
   const existingRaw = memoryStore.get(snapshot.serverId) ?? [];
   if (existingRaw.some(inSlot)) return false;
@@ -298,48 +214,21 @@ async function getLegacySnapshots(
   sinceTimestamp: number,
 ): Promise<PopulationSnapshot[]> {
   const kv = await getKV();
-  const rawKey = storeKey(serverId);
-  const hourlyKey = hourlyStoreKey(serverId);
-  const currentKey = currentHourKey(serverId);
+  const [raw, sealed, current] = kv
+    ? await Promise.all([
+        kv.get<PopulationSnapshot[]>(storeKey(serverId)),
+        kv.get<HourlyAggregate[]>(hourlyStoreKey(serverId)),
+        kv.get<HourlyAggregate>(currentHourKey(serverId)),
+      ])
+    : [memoryStore.get(serverId), memoryHourlyStore.get(serverId), memoryCurrentHourStore.get(serverId)];
 
-  if (kv) {
-    try {
-      const [raw, sealed, current] = await Promise.all([
-        kv.get<PopulationSnapshot[]>(rawKey),
-        kv.get<HourlyAggregate[]>(hourlyKey),
-        kv.get<HourlyAggregate>(currentKey),
-      ]);
-
-      const rawSnapshots = [...(raw ?? [])].sort((a, b) => a.timestamp - b.timestamp);
-      // An hourly summary includes the raw rows from its hour. Never count both.
-      const oldestRawHour = getHourStart(rawSnapshots[0]?.timestamp ?? Number.POSITIVE_INFINITY);
-      const rawFiltered = rawSnapshots.filter((s) => s.timestamp >= sinceTimestamp);
-
-      const hourlySnapshots = hourlyToSnapshots(mergeHourly(sealed ?? [], current ?? null))
-        .filter((s) => s.timestamp >= sinceTimestamp && s.timestamp < oldestRawHour)
-        .sort((a, b) => a.timestamp - b.timestamp);
-
-      return [...hourlySnapshots, ...rawFiltered];
-    } catch (err) {
-      console.error(`[population-store] KV read failed for ${serverId}:`, err);
-      return [];
-    }
-  }
-
-  // In-memory fallback
-  const rawSnapshots = [...(memoryStore.get(serverId) ?? [])].sort((a, b) => a.timestamp - b.timestamp);
-  const oldestRawHour = getHourStart(rawSnapshots[0]?.timestamp ?? Number.POSITIVE_INFINITY);
-  const rawFiltered = rawSnapshots.filter((s) => s.timestamp >= sinceTimestamp);
-  const hourlySnapshots = hourlyToSnapshots(
-    mergeHourly(
-      memoryHourlyStore.get(serverId) ?? [],
-      memoryCurrentHourStore.get(serverId) ?? null,
-    ),
-  )
-    .filter((s) => s.timestamp >= sinceTimestamp && s.timestamp < oldestRawHour)
-    .sort((a, b) => a.timestamp - b.timestamp);
-
-  return [...hourlySnapshots, ...rawFiltered];
+  // An hourly summary includes its raw rows. Never count both.
+  const rawSnapshots = [...(raw ?? [])].sort((a, b) => a.timestamp - b.timestamp);
+  const oldestRawHour = getHourStart(rawSnapshots[0]?.timestamp ?? Infinity);
+  const hourly = mergeHourly(sealed ?? [], current ?? null)
+    .filter(b => b.hourStart >= sinceTimestamp && b.hourStart < oldestRawHour)
+    .sort((a, b) => a.hourStart - b.hourStart);
+  return [...hourlyToSnapshots(hourly), ...rawSnapshots.filter(s => s.timestamp >= sinceTimestamp)];
 }
 
 let warnedAboutCutover = false;

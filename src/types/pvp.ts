@@ -2,12 +2,12 @@
 //
 // Canonical PvP event schema shared between the website ingest endpoint
 // and the parser-agent that ships events from DayZ server boxes.
-// Keep this file in sync with `parser/parser.py::Event` if you add fields.
+// Keep these fields in sync with AdmParser.parse_line in parser/parser.py.
 
-export type PvPEventKind = 'kill' | 'connect' | 'disconnect';
+type PvPEventKind = 'kill' | 'connect' | 'disconnect';
 
 export interface PvPEvent {
-  /** sha1(serverId|ts|kind|killer|victim|weapon) — used for dedupe. */
+  /** Stable parser event ID used for deduplication across retries. */
   id: string;
   /** Server id from src/lib/servers.ts */
   serverId: string;

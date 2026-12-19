@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, ExternalLink, MapPin } from 'lucide-react';
 import { DiscordLink } from '@/components/ui/DiscordLink';
+import { usePolling } from '@/hooks/usePolling';
 import type { Event } from '@/data/mock';
 import { DISCORD_INVITE_URL } from '@/lib/links';
 
@@ -27,17 +28,11 @@ const GENERAL_NOTES = [
 // whole events page.
 function Countdown({ startMs }: { startMs: number }) {
   const [nowMs, setNowMs] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setNowMs(Date.now());
-    tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  if (nowMs === null) return null;
+  usePolling(() => setNowMs(Date.now()), 1000);
   return (
     <div className="event-countdown" aria-label="Countdown to deployment">
-      {formatCountdown(startMs - nowMs).map(([label, value]) => (
-        <div key={label}><strong>{String(value).padStart(2, '0')}</strong><span>{label}</span></div>
+      {formatCountdown(startMs - (nowMs ?? startMs)).map(([label, value]) => (
+        <div key={label}><strong>{nowMs === null ? '--' : String(value).padStart(2, '0')}</strong><span>{label}</span></div>
       ))}
     </div>
   );

@@ -65,7 +65,7 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter admin password"
-                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-neutral-100 placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-neutral-100 placeholder-neutral-500 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         disabled={isLoading}
                     />
                 </div>

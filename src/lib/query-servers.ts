@@ -10,7 +10,7 @@
  */
 
 import { GameDig } from 'gamedig';
-import { getGameAddress, servers, ServerConfig, ServerStatus } from '@/lib/servers';
+import { getGameAddress, servers, type ServerConfig, type ServerStatus } from '@/lib/servers';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -26,7 +26,7 @@ const mapAliases: Record<string, string> = {
   takistanplus: 'Takistan',
 };
 
-export function normalizeMapName(mapValue: string): string {
+function normalizeMapName(mapValue: string): string {
   const normalized = mapValue.trim().toLowerCase();
   return mapAliases[normalized] || mapValue;
 }
@@ -36,11 +36,12 @@ type QueryState = {
   name?: unknown;
   map?: unknown;
   players?: unknown;
+  numplayers?: unknown;
   maxplayers?: unknown;
   raw?: Record<string, unknown>;
 } | null | undefined;
 
-export function getLiveServerName(state: unknown, fallback: string): string {
+function getLiveServerName(state: unknown, fallback: string): string {
   const live = state as QueryState;
   const candidate =
     live?.name ||
@@ -51,7 +52,7 @@ export function getLiveServerName(state: unknown, fallback: string): string {
   return safe || fallback;
 }
 
-export function getLiveServerMap(state: unknown, fallback: string): string {
+function getLiveServerMap(state: unknown, fallback: string): string {
   const live = state as QueryState;
   const candidate =
     live?.map ||
@@ -62,44 +63,32 @@ export function getLiveServerMap(state: unknown, fallback: string): string {
   return normalizeMapName(safe || fallback);
 }
 
-function toNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    const n = Number(value.trim());
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
+function count(value: unknown): number | null {
+  const n = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : null;
 }
 
 function extractPlayers(result: unknown): number {
   const state = result as QueryState;
-  const fromArray = Array.isArray(state?.players) ? state.players.length : null;
-  const candidates = [
-    fromArray,
-    toNumber(state?.raw?.numplayers),
-    toNumber(state?.raw?.players),
-    toNumber(state?.raw?.clients),
-    toNumber(state?.raw?.NumPlayers),
-  ].filter((v): v is number => typeof v === 'number');
-
-  return candidates.length > 0 ? Math.max(...candidates) : 0;
+  const raw = state?.raw;
+  // GameDig can return a partial roster even when the total is known.
+  return count(state?.numplayers) ?? Math.max(
+    Array.isArray(state?.players) ? state.players.length : 0,
+    count(raw?.numplayers) ?? 0, count(raw?.players) ?? 0,
+    count(raw?.clients) ?? 0, count(raw?.NumPlayers) ?? 0,
+  );
 }
 
 function extractMaxPlayers(result: unknown): number {
   const state = result as QueryState;
-  const candidates = [
-    toNumber(state?.maxplayers),
-    toNumber(state?.raw?.maxplayers),
-    toNumber(state?.raw?.sv_maxclients),
-    toNumber(state?.raw?.MaxPlayers),
-  ].filter((v): v is number => typeof v === 'number' && v >= 0);
-
-  return candidates.length > 0 ? Math.max(...candidates) : 0;
+  const raw = state?.raw;
+  // Zero capacity means unknown.
+  return count(state?.maxplayers) || Math.max(
+    count(raw?.maxplayers) ?? 0, count(raw?.sv_maxclients) ?? 0, count(raw?.MaxPlayers) ?? 0,
+  );
 }
 
-export async function queryServer(server: ServerConfig): Promise<ServerStatus> {
+async function queryServer(server: ServerConfig): Promise<ServerStatus> {
   try {
     const state = await GameDig.query({
       type: server.type,
@@ -109,7 +98,6 @@ export async function queryServer(server: ServerConfig): Promise<ServerStatus> {
       maxRetries: 2,
       socketTimeout: 2000,
     });
-
 
     return {
       id: server.id,

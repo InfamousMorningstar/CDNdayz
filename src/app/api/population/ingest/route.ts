@@ -29,7 +29,6 @@ export async function POST(request: Request) {
   if (!auth.allows(body.serverId)) {
     return NextResponse.json({ error: 'Server not allowed for this key' }, { status: 403 });
   }
-  if (!body.events.length) return NextResponse.json({ accepted: 0, rejected: 0 });
 
   try {
     const accepted = await saveCounts(body.serverId, parsed.samples, now);

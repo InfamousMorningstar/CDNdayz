@@ -1,6 +1,6 @@
 export const systems = ['BBP', 'Expansion', 'Vanilla'] as const;
 export type System = (typeof systems)[number];
-export const kinds = ['Foundation', 'Floor', 'Wall', 'Door', 'Stairs', 'Fence', 'Gate'] as const;
+const kinds = ['Foundation', 'Floor', 'Wall', 'Door', 'Stairs', 'Fence', 'Gate'] as const;
 export type Kind = (typeof kinds)[number];
 export const size = 8;
 export const levels = 4;

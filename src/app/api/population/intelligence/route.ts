@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { activitySummary } from '@/lib/population-engine';
+import { activitySummary, latestReading } from '@/lib/population-engine';
 import { getSnapshots } from '@/lib/population-store';
 import { servers } from '@/lib/servers';
-import { computeAnalytics } from '@/lib/population-analytics';
-import type { TimeRange } from '@/types/intelligence';
+import { computeAnalytics, summarizePopulation } from '@/lib/population-analytics';
+import type { ServerAnalytics, TimeRange } from '@/types/intelligence';
 
 const RANGE_DAYS: Record<TimeRange, number> = {
   '6h': 0.25,
@@ -19,20 +19,26 @@ async function report(range: TimeRange, now: number) {
   const since = now - RANGE_DAYS[range] * 86_400_000;
   const reports = await Promise.all(servers.map(async server => {
     const history = await getSnapshots(server.id, since);
+    const summary = summarizePopulation(history, range);
+    let details: { analytics: ServerAnalytics; activity: ReturnType<typeof activitySummary> } | undefined;
     return {
-      analytics: computeAnalytics(server.id, server.name, history, range),
-      activity: activitySummary(history, now),
+      row: {
+        serverId: server.id,
+        serverName: server.name,
+        avgPlayers: summary.dataPointCount ? summary.avgPlayers : null,
+        peakPlayers: summary.dataPointCount ? summary.peakPlayers : null,
+        coverage: summary.coverage,
+        latest: latestReading(history),
+      },
+      // Build each chart, trend and forecast only when that server is selected.
+      details: () => details ??= {
+        analytics: computeAnalytics(server.id, summary, now),
+        activity: activitySummary(history, now),
+      },
     };
   }));
 
-  const compareRows = reports.map(({ analytics: a, activity }) => ({
-    serverId: a.serverId,
-    serverName: a.serverName,
-    avgPlayers: a.dataPointCount ? a.avgPlayers : null,
-    peakPlayers: a.dataPointCount ? a.peakPlayers : null,
-    coverage: a.coverage,
-    latest: activity.latest,
-  })).sort((a, b) => (b.avgPlayers ?? -1) - (a.avgPlayers ?? -1));
+  const compareRows = reports.map(r => r.row).sort((a, b) => (b.avgPlayers ?? -1) - (a.avgPlayers ?? -1));
   return { reports, compareRows, generatedAt: now };
 }
 
@@ -53,11 +59,13 @@ export async function GET(request: NextRequest) {
     }
     const { reports, compareRows, generatedAt } = await recent.data;
     return NextResponse.json(
-      { serverId, range, ...reports[index], compareRows, generatedAt },
+      { serverId, range, ...reports[index].details(), compareRows, generatedAt },
       { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=30' } },
     );
   } catch {
     recent = undefined;
-    return NextResponse.json({ error: 'Failed to load server history' }, { status: 503 });
+    return NextResponse.json({ error: 'Failed to load server history' }, {
+      status: 503, headers: { 'Cache-Control': 'no-store' },
+    });
   }
 }

@@ -1,6 +1,7 @@
 import type { PopulationSnapshot } from '@/types/intelligence';
+import { getKV } from '@/lib/kv';
 
-export type CountSample = {
+type CountSample = {
   ts: number;
   players: number;
   capacity: number;
@@ -37,7 +38,7 @@ export function parseCounts(input: unknown, now: number) {
 // Score = five-minute slot. Members are compact CSV with time in seconds.
 // One atomic write handles retries, late batches, hourly rollups and retention.
 // Touch at most twelve raw records per changed hour, never rewrite the history.
-export const SAVE_COUNTS = `
+const SAVE_COUNTS = `
 local raw, hours = KEYS[1], KEYS[2]
 local changed = {}
 local n = 0
@@ -76,19 +77,18 @@ return n
 `;
 
 const keys = (id: string) => ['cdn:counts:{'+id+'}:raw','cdn:counts:{'+id+'}:hours'];
-const configured = () => Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
 const local = globalThis as typeof globalThis & { cdnCounts?: Map<string, Map<number, CountSample>> };
 const memory = local.cdnCounts ??= new Map<string, Map<number, CountSample>>();
 
 export async function saveCounts(id: string, samples: CountSample[], now: number) {
+  const kv = await getKV();
   if (!samples.length) return 0;
   const cutoff = slot(now - WEEK,HOUR);
-  if (configured()) {
-    const { kv } = await import('@vercel/kv');
+  if (kv) {
     return kv.eval<(number | string)[], number>(SAVE_COUNTS, keys(id), [cutoff/1000, slot(now-YEAR,HOUR)/1000,
       ...samples.map(s => [Math.floor(s.ts/1000),s.players,s.capacity,s.joins ?? '',s.leaves ?? ''].join(','))]);
   }
-  if (process.env.VERCEL || process.env.NODE_ENV === 'production') throw new Error('Population storage unavailable');
+  if (process.env.VERCEL) throw new Error('Population storage unavailable');
   const rows = memory.get(id) ?? new Map<number,CountSample>();
   let accepted = 0;
   for (const s of samples) {
@@ -110,9 +110,9 @@ function snapshot(server:Target,s:CountSample): PopulationSnapshot {
 }
 
 export async function readCounts(server:Target, since:number, now:number): Promise<PopulationSnapshot[]> {
-  if (!configured()) return [...(memory.get(server.id)?.values() ?? [])]
+  const kv = await getKV();
+  if (!kv) return [...(memory.get(server.id)?.values() ?? [])]
     .filter(s=>s.ts >= since && s.ts <= now).map(s=>snapshot(server,s));
-  const { kv } = await import('@vercel/kv');
   const [rawKey,hourKey] = keys(server.id);
   const boundary = slot(now-WEEK,HOUR);
   const [raw,hours] = await Promise.all([
@@ -146,14 +146,20 @@ export function combineHistory(legacy: PopulationSnapshot[], counts: PopulationS
   return [...slots.values()].sort((a,b)=>a.timestamp-b.timestamp);
 }
 
-export function activitySummary(history: PopulationSnapshot[], now:number) {
+export function latestReading(history: PopulationSnapshot[]) {
   const latest = history.at(-1);
+  return latest ? {
+    ts: latest.timestamp, players: latest.playerCount, capacity: latest.maxPlayers,
+    source: latest.source ?? 'query', status: latest.status,
+  } : null;
+}
+
+export function activitySummary(history: PopulationSnapshot[], now:number) {
   const traffic = history.filter(s=>s.timestamp>now-HOUR && s.joins!==undefined && s.leaves!==undefined);
   return {
-    latest: latest ? {ts:latest.timestamp,players:latest.playerCount,capacity:latest.maxPlayers,source:latest.source ?? 'query',status:latest.status} : null,
+    latest: latestReading(history),
     joins: traffic.length ? traffic.reduce((sum,s)=>sum+s.joins!,0) : null,
     leaves: traffic.length ? traffic.reduce((sum,s)=>sum+s.leaves!,0) : null,
     intervals:traffic.length,
-    recent: history.filter(s=>s.timestamp>now-HOUR && s.status==='online').length,
   };
 }

@@ -21,7 +21,7 @@ function getDiscordUrl(url: string): URL | null {
   }
 }
 
-export function getDiscordDeepLink(url: string): string | null {
+function getDiscordDeepLink(url: string): string | null {
   const parsed = getDiscordUrl(url);
   if (!parsed) {
     return null;

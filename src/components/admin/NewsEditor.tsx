@@ -133,10 +133,10 @@ export default function NewsEditor() {
 
     const getTypeColor = (type: string) => {
         switch (type) {
-            case 'alert': return 'bg-amber-500/10 text-amber-600 border-amber-500/20';
-            case 'event': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
-            case 'update': return 'bg-green-500/10 text-green-600 border-green-500/20';
-            default: return 'bg-blue-500/10 text-blue-600 border-blue-500/20';
+            case 'alert': return 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/20';
+            case 'event': return 'bg-purple-500/10 text-purple-800 dark:text-purple-300 border-purple-500/20';
+            case 'update': return 'bg-green-500/10 text-green-800 dark:text-green-300 border-green-500/20';
+            default: return 'bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/20';
         }
     };
 
@@ -165,14 +165,14 @@ export default function NewsEditor() {
                                     {EXAMPLE_MESSAGE.type}
                                 </span>
                                 {formatDisplayDate(EXAMPLE_MESSAGE) && (
-                                    <span className="text-xs text-neutral-400">{formatDisplayDate(EXAMPLE_MESSAGE)}</span>
+                                    <span className="text-xs text-neutral-600 dark:text-neutral-400">{formatDisplayDate(EXAMPLE_MESSAGE)}</span>
                                 )}
                             </div>
-                            <p className="text-neutral-300">{EXAMPLE_MESSAGE.message}</p>
+                            <p className="text-neutral-700 dark:text-neutral-300">{EXAMPLE_MESSAGE.message}</p>
                         </div>
                     </div>
                 </div>
-                <p className="text-xs text-neutral-500 mt-3">
+                <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-3">
                     ✓ Message is clear and concise • ✓ Type matches the content • ✓ Time renders in each viewer&apos;s local timezone
                 </p>
             </div>
@@ -182,14 +182,14 @@ export default function NewsEditor() {
                 <h3 className="text-xl font-semibold mb-4">Add News Item</h3>
 
                 {successMsg && (
-                    <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 rounded-2xl flex items-center gap-2 text-green-400">
+                    <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 rounded-2xl flex items-center gap-2 text-green-800 dark:text-green-400">
                         <CheckCircle className="w-4 h-4" />
                         {successMsg}
                     </div>
                 )}
 
                 {errorMsg && (
-                    <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-2 text-red-400">
+                    <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-2 text-red-700 dark:text-red-400">
                         <AlertCircle className="w-4 h-4" />
                         {errorMsg}
                     </div>
@@ -198,12 +198,13 @@ export default function NewsEditor() {
                 <form onSubmit={handleAddNews} className="space-y-4">
                     <div>
                         <div className="flex justify-between items-center mb-2">
-                            <label className="block text-sm font-medium">Message</label>
-                            <span className={`text-xs ${message.length > MAX_MESSAGE_LENGTH ? 'text-red-400' : 'text-neutral-500'}`}>
+                            <label htmlFor="news-message" className="block text-sm font-medium">Message</label>
+                            <span className={`text-xs ${message.length > MAX_MESSAGE_LENGTH ? 'text-red-400' : 'text-neutral-600 dark:text-neutral-400'}`}>
                                 {message.length}/{MAX_MESSAGE_LENGTH}
                             </span>
                         </div>
                         <textarea
+                            id="news-message"
                             value={message}
                             onChange={(e) => {
                                 if (e.target.value.length <= MAX_MESSAGE_LENGTH) {
@@ -211,24 +212,25 @@ export default function NewsEditor() {
                                 }
                             }}
                             placeholder="Enter news message... (max 200 characters)"
-                            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-neutral-100 placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20 resize-none"
+                            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-neutral-100 placeholder-neutral-500 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20 resize-none"
                             rows={3}
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium mb-2">Type</label>
+                        <label htmlFor="news-type" className="block text-sm font-medium mb-2">Type</label>
                         <select
+                            id="news-type"
                             value={type}
                             onChange={(e) => setType(e.target.value as typeof type)}
-                            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-neutral-100 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
+                            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-neutral-100 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         >
                             <option value="info">ℹ️ Info</option>
                             <option value="alert">⚠️ Alert</option>
                             <option value="event">📅 Event</option>
                             <option value="update">📢 Update</option>
                         </select>
-                        <p className="text-xs text-neutral-500 mt-2">Note: New posts save in UTC and display in each viewer&apos;s local timezone</p>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-2">Note: New posts save in UTC and display in each viewer&apos;s local timezone</p>
                     </div>
 
                     <Button
@@ -245,7 +247,7 @@ export default function NewsEditor() {
             <div className="space-y-3">
                 <h3 className="text-xl font-semibold">Current Feed ({news.length} items)</h3>
                 {news.length === 0 ? (
-                    <p className="text-neutral-500">No news items yet</p>
+                    <p className="text-neutral-600 dark:text-neutral-400">No news items yet</p>
                 ) : (
                     news.map((item) => (
                         <div
@@ -258,17 +260,17 @@ export default function NewsEditor() {
                                         {item.type}
                                     </span>
                                     {formatDisplayDate(item) && (
-                                        <span className="text-xs text-neutral-500">{formatDisplayDate(item)}</span>
+                                        <span className="text-xs text-neutral-600 dark:text-neutral-400">{formatDisplayDate(item)}</span>
                                     )}
                                 </div>
-                                <p className="text-neutral-100 break-words">{item.message}</p>
+                                <p className="text-neutral-900 dark:text-neutral-100 break-words">{item.message}</p>
                             </div>
                             <Button
                                 onClick={() => handleDeleteNews(item.id)}
                                 disabled={isSaving}
-                                variant="ghost"
-                                size="icon"
-                                className="mt-1 text-neutral-400 hover:bg-neutral-800 hover:text-red-400 flex-shrink-0"
+                                variant="icon"
+                                className="flex-shrink-0"
+                                aria-label={'Delete announcement: ' + item.message.slice(0, 60)}
                             >
                                 <Trash2 className="w-4 h-4" />
                             </Button>

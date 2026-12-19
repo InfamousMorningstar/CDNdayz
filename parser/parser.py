@@ -2,8 +2,8 @@
 CDN DayZ PvP log shipper.
 
 Single-file agent that tails one or more DayZ server profile directories,
-parses kill/connect/disconnect events from .ADM admin logs, and ships
-them in batches to the CDN website's /api/pvp/ingest endpoint.
+ships PvP events from .ADM logs, and optionally reports aggregate
+population readings through a separate queue and endpoint.
 
 Design goals:
   - Single executable for Windows admins (PyInstaller).
@@ -206,14 +206,16 @@ def load_config(path: Path) -> Config:
     )
     if website.adm_clock not in ("local", "utc"):
         raise ValueError("website.adm_clock must be local or utc")
+    endpoint = urlsplit(website.ingest_url)
+    local_http = (endpoint.scheme == "http" and endpoint.hostname in ("localhost", "127.0.0.1", "::1")
+                  and "@" not in endpoint.netloc)
+    if not endpoint.hostname or (endpoint.scheme != "https" and not local_http):
+        raise ValueError("website.ingest_url requires HTTPS outside localhost")
     if website.population_key:
         if website.population_key == website.ingest_key:
             raise ValueError("Population reporting requires a separate key")
-        endpoint = urlsplit(website.ingest_url)
         if endpoint.path != "/api/pvp/ingest" or endpoint.query or endpoint.fragment:
             raise ValueError("Population reporting requires the canonical /api/pvp/ingest URL")
-        if endpoint.scheme != "https" and endpoint.hostname not in ("localhost", "127.0.0.1"):
-            raise ValueError("Use HTTPS for population reporting")
 
     srv_raw = raw.get("servers") or []
     if not srv_raw:
@@ -228,14 +230,23 @@ def load_config(path: Path) -> Config:
         servers.append(ServerCfg(id=str(s["id"]), name=str(s["name"]), log_dir=str(s["log_dir"]), max_players=capacity))
 
     agent_raw = raw.get("agent") or {}
+
+    def positive_int(name: str, default: int) -> int:
+        value = str(agent_raw.get(name, default)).strip()
+        if not value.isdecimal() or int(value) < 1:
+            raise ValueError(f"agent.{name} must be a positive integer")
+        return int(value)
+
     agent = AgentCfg(
-        poll_interval_sec=int(agent_raw.get("poll_interval_sec", 5)),
-        batch_size=int(agent_raw.get("batch_size", 200)),
+        poll_interval_sec=positive_int("poll_interval_sec", 5),
+        batch_size=positive_int("batch_size", 200),
         state_file=str(agent_raw.get("state_file", "state.json")),
         queue_file=str(agent_raw.get("queue_file", "queue.jsonl")),
         log_file=str(agent_raw.get("log_file", "agent.log")),
-        request_timeout_sec=int(agent_raw.get("request_timeout_sec", 15)),
+        request_timeout_sec=positive_int("request_timeout_sec", 15),
     )
+    if agent.batch_size > 1000:
+        raise ValueError("agent.batch_size must be between 1 and 1000")
 
     return Config(website=website, servers=servers, agent=agent)
 
@@ -280,8 +291,7 @@ class AdmParser:
     def __init__(self, server: ServerCfg, file_state: FileState):
         self.server = server
         self.state = file_state
-        # Recent hits keyed by (killer_id, victim_id) → (ts_ms, zone)
-        # Used to mark kill events as headshots when the preceding hit was Head.
+        # Scan (time, killer, victim, zone) newest first for headshot attribution.
         self._recent_hits: Deque[Tuple[int, str, str, str]] = deque(maxlen=500)
 
     def _parse_time(self, h: str, mi: str, s: str) -> Optional[int]:
@@ -585,10 +595,7 @@ def read_new_lines(path: Path, offset: int) -> Tuple[List[str], int]:
 # ── Disk queue for offline buffering ───────────────────────────────────────
 
 class DiskQueue:
-    """
-    Append-only JSONL queue. Drained by the shipper when the website is
-    reachable. Each line is one batch: {"serverId": "...", "events": [...]}.
-    """
+    """One JSONL batch per line. Flush atomically replaces the pending batches."""
 
     def __init__(self, path: Path):
         self.path = path
@@ -600,21 +607,6 @@ class DiskQueue:
         batch = {"serverId": server_id, "events": events}
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(batch, separators=(",", ":")) + "\n")
-
-    def drain(self):
-        """Yield (batch, line_count_consumed) pairs; caller calls ack()."""
-        if not self.path.exists():
-            return
-        with self.path.open("r", encoding="utf-8") as f:
-            lines = f.readlines()
-        for i, line in enumerate(lines):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                yield json.loads(line), i + 1
-            except json.JSONDecodeError:
-                logging.warning("Dropping malformed queue line %d", i + 1)
 
     def rewrite(self, remaining: List[str]) -> None:
         tmp = self.path.with_suffix(self.path.suffix + ".tmp")
@@ -668,30 +660,27 @@ class Shipper:
         except requests.RequestException as e:
             logging.warning("ingest network error: %s", e)
             return "retry"
-        if r.status_code in (401, 403, 404, 408, 429) or 300 <= r.status_code < 400 or r.status_code >= 500:
+        if not 200 <= r.status_code < 300:
+            if 400 <= r.status_code < 500 and r.status_code not in (401, 403, 404, 408, 429):
+                # Permanent, such as an unknown server ID. Retrying would block every other server.
+                logging.error("[%s] ingest %s (dropping): %s", server_id, r.status_code, r.text[:200])
+                return "done"
             self._retry_after = self._retry_seconds(r.headers.get("Retry-After", ""))
             if r.status_code == 403:
                 return "forbidden"
             logging.error("%s returned %s, queued for retry", self.url, r.status_code)
             return "retry"
-        if r.status_code >= 400:
-            # Client error — log and DROP, since retrying won't help.
-            logging.error("ingest %s (dropping): %s", r.status_code, r.text[:200])
-            return "done"
         try:
             payload = r.json()
-            if not isinstance(payload, dict) or (self.population and "accepted" not in payload):
-                logging.error("No acknowledgement from ingest endpoint")
-                return "retry"
-            logging.info(
-                "[%s] accepted=%s dup=%s rej=%s",
-                server_id,
-                payload.get("accepted"),
-                payload.get("duplicates", 0),
-                payload.get("rejected", 0),
-            )
         except ValueError:
-            return "retry" if self.population else "done"
+            payload = None
+        accepted = payload.get("accepted") if isinstance(payload, dict) else None
+        # A replay can be all duplicates. JSON booleans are not counts.
+        if type(accepted) is not int or not 0 <= accepted <= len(events):
+            logging.error("Invalid acknowledgement from ingest endpoint")
+            return "retry"
+        logging.info("[%s] accepted=%s dup=%s rej=%s", server_id, accepted,
+                     payload.get("duplicates", 0), payload.get("rejected", 0))
         return "done"
 
     def ship(self, server_id: str, events: List[dict]) -> None:

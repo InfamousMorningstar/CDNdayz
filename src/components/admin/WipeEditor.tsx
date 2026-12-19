@@ -122,19 +122,19 @@ export default function WipeEditor() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="bg-gray-50 dark:bg-neutral-800/40 p-4 rounded-2xl border border-gray-200 dark:border-white/[0.05]">
-                        <p className="text-xs text-neutral-500 uppercase tracking-widest mb-1">Next Wipe Window</p>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 uppercase tracking-widest mb-1">Next Wipe Window</p>
                         <p className="text-sm font-semibold text-neutral-900 dark:text-white">{nextWipeWindow}</p>
                     </div>
                     <div className="bg-gray-50 dark:bg-neutral-800/40 p-4 rounded-2xl border border-gray-200 dark:border-white/[0.05]">
-                        <p className="text-xs text-neutral-500 uppercase tracking-widest mb-1">Estimated Days</p>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 uppercase tracking-widest mb-1">Estimated Days</p>
                         <p className="text-sm font-semibold text-neutral-900 dark:text-white">{estimatedDaysUntilWipe} days</p>
                     </div>
                     <div className="bg-gray-50 dark:bg-neutral-800/40 p-4 rounded-2xl border border-gray-200 dark:border-white/[0.05]">
-                        <p className="text-xs text-neutral-500 uppercase tracking-widest mb-1">Cycle Duration</p>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 uppercase tracking-widest mb-1">Cycle Duration</p>
                         <p className="text-sm font-semibold text-neutral-900 dark:text-white">{wipeCycleMonths} months</p>
                     </div>
                     <div className="bg-gray-50 dark:bg-neutral-800/40 p-4 rounded-2xl border border-gray-200 dark:border-white/[0.05]">
-                        <p className="text-xs text-neutral-500 uppercase tracking-widest mb-1">Last Wipe</p>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 uppercase tracking-widest mb-1">Last Wipe</p>
                         <p className="text-sm font-semibold text-neutral-900 dark:text-white">{lastWipeDate}</p>
                     </div>
                 </div>
@@ -160,15 +160,16 @@ export default function WipeEditor() {
 
                 <form onSubmit={handleSaveWipeDates} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                        <label htmlFor="wipe-window" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                             Next Wipe Window<span className="text-red-500">*</span>
                         </label>
                         <input
+                            id="wipe-window"
                             type="text"
                             placeholder="e.g., First weekend of March"
                             value={nextWipeWindow}
                             onChange={(e) => setNextWipeWindow(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         />
                     </div>
 
@@ -177,53 +178,57 @@ export default function WipeEditor() {
                         <input type="date" required value={windowEndsOn} onChange={e => setWindowEndsOn(e.target.value)} min={new Date().toISOString().slice(0,10)} className="block mt-2 rounded-lg p-3 bg-transparent border" />
                     </label>
                     <div>
-                        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                        <label htmlFor="wipe-cycle" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                             Wipe Cycle (months)
                         </label>
                         <input
+                            id="wipe-cycle"
                             type="number"
                             min="1"
                             value={wipeCycleMonths}
                             onChange={(e) => setWipeCycleMonths(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                        <label htmlFor="wipe-days" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                             Estimated Days Until Wipe
                         </label>
                         <input
+                            id="wipe-days"
                             type="number"
                             min="0"
                             value={estimatedDaysUntilWipe}
                             onChange={(e) => setEstimatedDaysUntilWipe(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                        <label htmlFor="wipe-last" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                             Last Wipe Date
                         </label>
                         <input
+                            id="wipe-last"
                             type="date"
                             value={lastWipeDate}
                             onChange={(e) => setLastWipeDate(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                        <label htmlFor="wipe-notes" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                             Notes
                         </label>
                         <input
+                            id="wipe-notes"
                             type="text"
                             placeholder="e.g., Subject to Change"
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-all focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-neutral-800/60 border border-gray-200 dark:border-white/10 rounded-2xl text-neutral-900 dark:text-white placeholder-neutral-500 backdrop-blur-sm transition-colors focus:outline-none focus:border-red-500/50 focus:ring-2 focus:ring-red-500/20"
                         />
                     </div>
 

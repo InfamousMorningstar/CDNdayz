@@ -157,7 +157,7 @@
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .construction-plan {
     transform: rotateX(calc(36deg + var(--depth-y, 0deg))) rotateY(var(--depth-x, 0deg)) rotateZ(-14deg);
-    transition: transform 420ms cubic-bezier(.22, .61, .36, 1);
+    transition: var(--scene-motion);
   }
 }
 

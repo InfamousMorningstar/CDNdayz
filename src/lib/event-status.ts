@@ -1,6 +1,6 @@
 import type { Event } from '@/data/mock';
 
-export type EventStatus = Event['status'];
+type EventStatus = Event['status'];
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -16,7 +16,7 @@ function toUnitMs(unit: string): number | null {
   return null;
 }
 
-export function parseDurationToMs(duration?: string): number | null {
+function parseDurationToMs(duration?: string): number | null {
   if (!duration || duration === 'TBA') {
     return null;
   }

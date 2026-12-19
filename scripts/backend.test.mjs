@@ -21,8 +21,10 @@ for (const name of Object.keys(machineKeys)) delete process.env[name];
 process.env.PVP_INGEST_KEY = 'pvp-test';
 process.env.CRON_SECRET = 'snapshot-test';
 
+const fakeKV = 'data:text/javascript,export const kv = new Map()';
 registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === '@vercel/kv' && context.parentURL.includes('/src/lib/')) return next(fakeKV, context);
     if (specifier === 'next/server') return next('next/server.js', context);
     if (specifier === './population-engine') return next('./population-engine.ts', context);
     if (specifier === '@/lib/query-servers') {
@@ -46,6 +48,65 @@ const request = (body, headers = {}) => new Request('http://localhost/', {
 
 const sameOrigin = { origin: 'http://localhost', host: 'localhost' };
 const adminHeaders = async () => ({ ...sameOrigin, cookie: adminCookie(await issueAdminSession()).split(';')[0] });
+
+function configuredKV(t) {
+  process.env.KV_REST_API_URL = 'https://kv.invalid';
+  process.env.KV_REST_API_TOKEN = 'test';
+  t.after(() => { delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; });
+}
+
+test('a fresh leaderboard from before public IDs is never reused', async t => {
+  configuredKV(t);
+  const { kv } = await import(fakeKV);
+  const { cachedLeaderboard } = await import('../src/lib/pvp-store.ts');
+  kv.set('cdn:pvp:leaderboard:daily', { computedAt: Date.now(), payload: { playerId: 'raw-id' } });
+  const fresh = await cachedLeaderboard('daily', async () => ({ playerId: 'public-id' }));
+  assert.deepEqual(fresh, { playerId: 'public-id' });
+  assert.deepEqual(await cachedLeaderboard('daily', assert.fail), fresh);
+});
+
+test('GameDig totals take precedence over full, partial and empty rosters', async t => {
+  const { GameDig } = await import('gamedig');
+  const { queryAllServers } = await import('../src/lib/query-servers.ts');
+  const cases = [
+    [{ players: [{}, {}], numplayers: 2, maxplayers: 60, raw: { clients: 9, maxplayers: 99 } }, [2, 60]],
+    [{ players: [{}], numplayers: 7, maxplayers: 50 }, [7, 50]],
+    [{ players: [], numplayers: 12, maxplayers: '40' }, [12, 40]],
+    [{ players: [], numplayers: 0, raw: { numplayers: 8, sv_maxclients: '35' } }, [0, 35]],
+    [{ players: [{}, {}], numplayers: -1, maxplayers: 3.5, raw: { MaxPlayers: 55 } }, [2, 55]],
+    [{ players: [], numplayers: ' ', maxplayers: NaN, raw: { players: '8', numplayers: 9.5 } }, [8, 0]],
+    [{ players: [{}], maxplayers: 0, raw: { numplayers: '3', maxplayers: 45 } }, [3, 45]],
+  ];
+  let i = 0;
+  t.mock.method(GameDig, 'query', async () => cases[i++]?.[0] ?? {});
+  const statuses = await queryAllServers();
+  assert.deepEqual(statuses.slice(0, cases.length).map(s => [s.players, s.maxPlayers]), cases.map(c => c[1]));
+});
+
+test('only orphaned sessions are capped and a quiet server cannot keep players online', async () => {
+  const { aggregate } = await import('../src/lib/pvp-aggregate.ts');
+  const hour = 3_600_000;
+  const now = 100 * hour;
+  const event = (kind, ago) => ({ kind, ts: now - ago * hour, playerId: 'a', playerName: 'A' });
+  const start = ago => event('connect', ago);
+  const end = ago => event('disconnect', ago);
+  const sessions = [
+    [start(48)],                     // missed disconnect
+    [start(48), start(2), end(1)],   // reconnect closes an orphan
+    [end(3)],                        // missed connect
+    [start(3), end(1)],              // normal
+    [start(15), end(1)],             // even long paired sessions are exact
+    [start(0.5)],                    // no more events on the server
+    [start(0.25)],
+  ];
+  assert.deepEqual(sessions.map(events => {
+    const { players, playersOnline } = aggregate(events, 'alltime', now);
+    return [players[0]?.playtime, players[0]?.isOnline, playersOnline];
+  }), [
+    [720, false, 0], [780, false, 0], [undefined, undefined, 0], [120, false, 0],
+    [840, false, 0], [30, false, 0], [15, true, 1],
+  ]);
+});
 
 test('the admin cookie is hidden from scripts, and other sites cannot use it', async t => {
   const { GET, POST, DELETE } = await import('../src/app/api/admin/auth/route.ts');
@@ -94,7 +155,7 @@ test('admin writes reject excessive arrays and strings before persistence', asyn
   const { PUT: dates } = await import('../src/app/api/wipe-dates/route.ts');
   const write = t.mock.method(fs, 'writeFile', async () => {});
   const headers = await adminHeaders();
-  for (const data of [Array(51).fill({ message: 'hi' }), [{ message: 'x'.repeat(501) }], [{ message: 'hi', date: 'x'.repeat(501) }]]) {
+  for (const data of [Array(51).fill({ message: 'hi' }), [{ message: 'x'.repeat(201) }], [{ message: 'hi', date: 'x'.repeat(501) }]]) {
     assert.equal((await news(request(data, headers))).status, 400);
   }
   const wipe = { nextWipeWindow: 'soon', windowEndsOn: '2099-12-30', wipeCycleMonths: 3,
@@ -125,15 +186,44 @@ test('admin reads skip the CDN cache, public reads go stale for at most two minu
 test('a failed database read is an uncached error, never bundled data', async t => {
   t.mock.method(console, 'error', () => {});
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
-  process.env.KV_REST_API_URL = 'https://kv.invalid';
-  process.env.KV_REST_API_TOKEN = 'test';
-  t.after(() => { delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; });
+  configuredKV(t);
   for (const name of ['wipe-dates', 'news-ticker']) {
     const { GET } = await import(`../src/app/api/${name}/route.ts`);
     const response = await GET(new Request('https://www.cdndayz.com/api/' + name));
     assert.equal(response.status, 500);
     assert.equal(response.headers.get('cache-control'), 'no-store');
   }
+});
+
+test('failed population reads return uncached errors and the next request can recover', async t => {
+  configuredKV(t);
+  const { kv } = await import(fakeKV);
+  t.mock.method(console, 'error', () => {});
+  const read = t.mock.method(kv, 'get', () => { throw new Error('offline'); });
+  const { GET: intelligence } = await import('../src/app/api/population/intelligence/route.ts');
+  const { GET: history } = await import('../src/app/api/population/history/[serverId]/route.ts');
+  const req = { nextUrl: new URL('http://localhost/?serverId=namalsk') };
+  const responses = await Promise.all([intelligence(req), history(req, { params: Promise.resolve({ serverId: 'namalsk' }) })]);
+  assert.deepEqual(responses.map(r => [r.status, r.headers.get('cache-control')]), [[503, 'no-store'], [500, 'no-store']]);
+  read.mock.restore();
+  kv.set('cdn:pop:namalsk', [{ timestamp: Date.now(), status: 'online', playerCount: 7, maxPlayers: 60 }]);
+  assert.equal((await (await intelligence(req)).json()).activity.latest.players, 7);
+});
+
+test('store reports track configuration and production cannot write to memory directly', async t => {
+  const { getStoreInfo, ingestEvents } = await import('../src/lib/pvp-store.ts');
+  const { getPopulationStoreInfo, saveSnapshot } = await import('../src/lib/population-store.ts');
+  const backends = async () => [(await getStoreInfo()).backend, (await getPopulationStoreInfo()).backend];
+  t.after(() => { process.env.NODE_ENV = 'test'; });
+  process.env.NODE_ENV = 'development';
+  assert.deepEqual(await backends(), ['memory', 'memory']);
+  process.env.NODE_ENV = 'production';
+  assert.deepEqual(await backends(), ['unavailable', 'unavailable']);
+  const serverId = 'namalsk';
+  await assert.rejects(ingestEvents(serverId, [{ serverId, ts: Date.now(), id: 'a', kind: 'connect' }]));
+  await assert.rejects(saveSnapshot({ serverId, timestamp: Date.now(), status: 'online', playerCount: 2 }));
+  configuredKV(t);
+  assert.deepEqual(await backends(), ['kv', 'kv']);
 });
 
 test('snapshot retries skip saved servers and report partial failures with HTTP 200', async t => {
@@ -159,6 +249,40 @@ async function ingestRoutes(t) {
   const { POST: population } = await import('../src/app/api/population/ingest/route.ts');
   return { pvp, population };
 }
+
+test('production without KV refuses ingest, probes and snapshots and reports unavailable storage', async t => {
+  const { pvp, population } = await ingestRoutes(t);
+  const { GET: snapshot } = await import('../src/app/api/population/snapshot/route.ts');
+  const { getStoreInfo } = await import('../src/lib/pvp-store.ts');
+  const { getPopulationStoreInfo } = await import('../src/lib/population-store.ts');
+  process.env.NODE_ENV = 'production';
+  process.env.KV_REST_API_URL = 'https://kv.invalid'; // missing token
+  t.after(() => { process.env.NODE_ENV = 'test'; delete process.env.KV_REST_API_URL; });
+  const serverId = 'namalsk';
+  const ts = Date.now();
+  const statuses = [];
+  for (const [post, key, sample] of [
+    [pvp, 'dayz-pvp', { serverId, ts, id: 'no-kv', kind: 'connect', playerId: 'a', playerName: 'A' }],
+    [population, 'dayz-pop', { ts, players: 1, capacity: 60 }],
+  ]) {
+    for (const events of [[], [sample]]) {
+      statuses.push((await post(request({ serverId, events }, { 'x-ingest-key': key }))).status);
+    }
+  }
+  statuses.push((await snapshot(request({}, { authorization: 'Bearer snapshot-test' }))).status);
+  assert.deepEqual(statuses, [503, 503, 503, 503, 503]);
+  assert.equal((await getStoreInfo()).backend, 'unavailable');
+  assert.equal((await getPopulationStoreInfo()).backend, 'unavailable');
+});
+
+test('production without KV returns an uncached error for the leaderboard', async t => {
+  const { GET } = await import('../src/app/api/pvp/stats/route.ts');
+  process.env.NODE_ENV = 'production';
+  t.after(() => { process.env.NODE_ENV = 'test'; });
+  const response = await GET({ nextUrl: new URL('http://localhost/') });
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
 
 test('machine probes cover their host only, legacy PvP also covers retired servers', async t => {
   const { pvp, population } = await ingestRoutes(t);
@@ -298,10 +422,13 @@ test('the PvP cap retains the newest 25,000 events and dedupes beyond the former
 test('news keeps only HTTPS links and outbound lookups have timeouts', async t => {
   const { getOfficialDayZNews } = await import('../src/lib/dayz-news.ts');
   const { GET } = await import('../src/app/api/server-mods/route.ts');
-  const urls = ['https://example.org/news', 'http://example.org/news', 'javascript:void(0)', 'broken'];
-  const newsitems = urls.map(url => ({ url, title: 'News', date: 1, gid: '1' }));
+  const urls = ['https://example.org/news', 'http://example.org/news', 'javascript:void(0)', 'broken',
+    'https://example.org/patch', 'https://example.org/update', 'https://example.org/older'];
+  const newsitems = urls.map((url, i) => ({ url, title: 'News', date: 1, gid: String(i) }));
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ appnews: { newsitems }, status: 0, result: {} }));
-  assert.deepEqual((await getOfficialDayZNews()).map(i => i.url), [urls[0]]);
+  assert.deepEqual(await getOfficialDayZNews(), [0, 4, 5].map(i => ({
+    id: String(i), title: 'News', url: urls[i], publishedAt: '1970-01-01T00:00:01.000Z',
+  })));
   await GET();
   assert.ok(fetch.mock.callCount() > 1);
   for (const { arguments: [url, options] } of fetch.mock.calls) {

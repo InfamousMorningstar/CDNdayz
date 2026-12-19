@@ -57,7 +57,7 @@
   margin-top: 22px;
   perspective: 900px;
 }
-.event-field-packet { position: relative; aspect-ratio: 1.18; transform: rotateX(calc(18deg + var(--depth-x, 0deg))) rotateY(calc(-23deg + var(--depth-y, 0deg))) rotateZ(9deg); transform-style: preserve-3d; transition: transform 240ms ease-out; }
+.event-field-packet { position: relative; aspect-ratio: 1.18; transform: rotateX(calc(18deg + var(--depth-y, 0deg))) rotateY(calc(-23deg + var(--depth-x, 0deg))) rotateZ(9deg); transform-style: preserve-3d; transition: var(--scene-motion); }
 .event-field-underlay {
   position: absolute;
   inset: -5% 1% -4% -4%;

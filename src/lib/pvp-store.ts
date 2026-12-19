@@ -9,8 +9,10 @@
 // in src/lib/pvp-aggregate.ts.
 
 import type { VercelKV } from '@vercel/kv';
+import { getKV } from '@/lib/kv';
 import { parsePvPEvent, type PvPEvent } from '@/types/pvp';
 import { servers } from '@/lib/servers';
+export { getStoreInfo } from '@/lib/kv';
 
 // Retired IDs keep their stored history and can still drain queued parser events.
 export const pvpServerIds = [
@@ -24,11 +26,6 @@ export const pvpServerIds = [
 const KV_KEY_PREFIX = 'cdn:pvp:events:';
 const MAX_EVENTS_PER_SERVER = 25_000;
 const memoryStore = new Map<string, PvPEvent[]>();
-
-async function getKV() {
-  if (!process.env.KV_REST_API_URL || !process.env.KV_REST_API_TOKEN) return false;
-  return (await import('@vercel/kv')).kv;
-}
 
 // Index by time, but use the ID as member so retries with a changed body
 // cannot replace an event. Evict the corresponding hash entries atomically.
@@ -89,7 +86,7 @@ async function eventKeys(kv: VercelKV, serverId: string) {
   return keys;
 }
 
-export interface IngestResult {
+interface IngestResult {
   accepted: number;
   duplicates: number;
   rejected: number;
@@ -138,27 +135,13 @@ export async function getEvents(serverId: string, sinceTs = 0): Promise<PvPEvent
   return events;
 }
 
-export async function getStoreInfo(): Promise<{ backend: 'kv' | 'memory' }> {
-  const kv = await getKV();
-  return { backend: kv ? 'kv' : 'memory' };
-}
-
 // ── Computed leaderboard cache ─────────────────────────────────────────────
 //
-// Aggregating the leaderboard means parsing every stored event for all
-// servers — hundreds of thousands of objects, all of it active CPU. That is
-// far too expensive to do per request, so the *computed* payload is cached
-// here instead.
-//
-// This lives in KV rather than a module-level `let` because Fluid Compute
-// runs many instances across regions: an in-process cache would be cold for
-// most requests and give each instance its own copy. KV is shared, so a
-// recompute by any instance serves all of them.
+// Older cached rosters can contain game IDs. Version both payloads and leases.
+const LEADERBOARD_KEY_PREFIX = 'cdn:pvp:leaderboard:v2:';
 
-const LEADERBOARD_KEY_PREFIX = 'cdn:pvp:leaderboard:';
-
-/** How long a computed leaderboard stays servable before a recompute. */
-export const LEADERBOARD_TTL_MS = 60 * 1000;
+/** Freshness window. A reader waiting on a refresh can use older data. */
+const LEADERBOARD_TTL_MS = 60 * 1000;
 
 interface CachedLeaderboard<T> {
   computedAt: number;
@@ -209,7 +192,7 @@ export async function cachedLeaderboard<T>(period: string, compute: () => Promis
  * Read a previously computed leaderboard. Returns null when absent or older
  * than `ttlMs`, signalling the caller to recompute.
  */
-export async function getCachedLeaderboard<T>(
+async function getCachedLeaderboard<T>(
   period: string,
   ttlMs: number = LEADERBOARD_TTL_MS,
 ): Promise<T | null> {
@@ -229,7 +212,7 @@ export async function getCachedLeaderboard<T>(
 }
 
 /** Store a freshly computed leaderboard for subsequent reads. */
-export async function setCachedLeaderboard<T>(
+async function setCachedLeaderboard<T>(
   period: string,
   payload: T,
 ): Promise<void> {
@@ -238,8 +221,7 @@ export async function setCachedLeaderboard<T>(
 
   const kv = await getKV();
   if (kv) {
-    // A failed cache write must not fail the request — worst case is that
-    // the next reader recomputes.
+    // Serve the fresh response even if the next refresh must wait for the lease.
     try {
       await kv.set(key, entry);
     } catch (err) {

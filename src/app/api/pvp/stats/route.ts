@@ -7,23 +7,14 @@
  * `playersPvPOnly` counts only Player↔Player engagements. The client picks
  * which to render via a roster toggle.
  *
- * ── COST ──────────────────────────────────────────────────────────────────
- * Aggregating means loading and parsing every stored event across all
- * servers, which is pure active CPU and far too expensive to repeat per
- * request. Two caches sit in front of it:
- *
- *   1. Cache-Control / s-maxage — the CDN serves most reads with no function
- *      invocation at all.
- *   2. cachedLeaderboard — a KV-backed cache and refresh lock shared by
- *      Fluid instances for each period.
- *
- * The aggregation itself runs only on a miss in both.
- * ─────────────────────────────────────────────────────────────────────────
+ * The CDN caches responses. A shared KV cache and refresh lock let different
+ * roster limits reuse the same aggregation for each period.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getEvents,
+  getStoreInfo,
   cachedLeaderboard,
   pvpServerIds,
 } from '@/lib/pvp-store';
@@ -58,7 +49,7 @@ function buildRoster(agg: ReturnType<typeof aggregate>) {
 }
 
 /**
- * The expensive path: load every event, aggregate, and assemble the payload.
+ * Load each server's events within the period and assemble the payload.
  * Only called on a cache miss.
  */
 async function computeLeaderboard(
@@ -138,6 +129,11 @@ async function computeLeaderboard(
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  if (getStoreInfo().backend === 'unavailable') {
+    return NextResponse.json({ error: 'PvP storage unavailable' }, {
+      status: 503, headers: { 'Cache-Control': 'no-store' },
+    });
+  }
   const periodParam = req.nextUrl.searchParams.get('period') ?? 'weekly';
   const period: LeaderboardPeriod = VALID_PERIODS.includes(periodParam as LeaderboardPeriod)
     ? (periodParam as LeaderboardPeriod)

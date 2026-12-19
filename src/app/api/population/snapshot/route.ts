@@ -1,7 +1,7 @@
 /**
  * GET /api/population/snapshot
  *
- * Records a live population snapshot for every server.
+ * Records a snapshot for each server with a known status.
  * Calls GameDig directly (via shared query-servers lib) — no HTTP self-call needed.
  *
  * ── SCHEDULER ─────────────────────────────────────────────────────────────
@@ -30,6 +30,10 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const storeInfo = getPopulationStoreInfo();
+  if (storeInfo.backend === 'unavailable') {
+    return NextResponse.json({ error: 'Population storage unavailable', storage: storeInfo }, { status: 503 });
+  }
 
   // ── Query all servers directly (no HTTP round-trip) ─────────────────────
   const timestamp = Date.now();
@@ -44,7 +48,6 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
   }
 
   // ── Persist one snapshot per server ─────────────────────────────────────
-  const storeInfo = await getPopulationStoreInfo();
   const results = await Promise.allSettled(
     serverStatuses.map(async (server) => {
       if (server.status === 'unknown') return null;

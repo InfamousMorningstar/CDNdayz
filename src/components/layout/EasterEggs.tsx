@@ -85,9 +85,9 @@ export function EasterEggs() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="rounded-2xl border border-red-500/30 bg-black/70 px-4 py-3 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+          className="egg-toast rounded-2xl border border-red-500/30 bg-black/70 px-4 py-3 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
         >
-          <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-red-400">{toast.title}</p>
+          <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-red-400">{toast.title}</p>
           <p className="mt-1 text-sm text-neutral-200">{toast.body}</p>
         </div>
       ))}

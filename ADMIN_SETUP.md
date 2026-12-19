@@ -20,7 +20,7 @@ The admin routes use `@vercel/kv` to store announcements in `cdn:news-feed` and 
 ## Sign in and publish
 
 1. Open `/admin` over HTTPS in production, or `http://localhost:3000/admin` locally. Enter the admin password.
-2. Choose **Announcements** or **Wipe dates**. Keep the feed to 50 items, messages to 500 characters and wipe notes to 2,000 characters. The wipe window must end today or later in UTC.
+2. Choose **Announcements** or **Wipe dates**. Keep the feed to 50 items, messages to 200 characters and wipe notes to 2,000 characters. The wipe window must end today or later in UTC.
 3. Save the changes. The admin page always shows the saved values. Visitors see them within about two minutes.
 4. Sign out when finished to remove the session cookie. Closing the tab does not sign you out. The session ends after an hour.
 

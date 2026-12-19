@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Shield, Hammer, MessageSquare, AlertTriangle, BookOpen, Terminal, Construction, Users, Home, ExternalLink, Cpu, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { DiscordLink } from '@/components/ui/DiscordLink';
 import { DISCORD_SUPPORT_CHANNEL_URL } from '@/lib/links';
 import { getBuildingServerNames } from '@/lib/servers';
@@ -309,11 +308,8 @@ export function RulesClient() {
                     <h2 className="text-2xl font-heading font-bold text-gray-900 dark:text-white">Ticket System</h2>
                   </div>
                   <p className="text-gray-500 dark:text-neutral-400 mb-4 text-sm">Use when you want to chat with an Admin or if you have an in-game issue.</p>
-                  <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL} className="inline-block mb-4">
-                    <Button className="bg-[#5865F2] hover:bg-[#4752C4] text-white border-none">
-                      <span className="mr-2">Open a Ticket</span>
-                      <ExternalLink className="w-4 h-4" />
-                    </Button>
+                  <DiscordLink href={DISCORD_SUPPORT_CHANNEL_URL} className="mb-4 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#4752C4] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#3c45a5]">
+                    Open a Ticket <ExternalLink className="w-4 h-4" aria-hidden="true" />
                   </DiscordLink>
                   <div className="bg-gray-100 dark:bg-black/40 p-4 rounded border border-gray-200 dark:border-white/5 mb-4 font-mono text-xs text-gray-600 dark:text-neutral-300">
                     <p className="text-neutral-500 mb-2 border-b border-gray-200 dark:border-white/5 pb-1 uppercase tracking-widest font-bold text-xs">Required Layout</p>
@@ -504,15 +500,15 @@ export function RulesClient() {
                   </div>
                   <div className="space-y-4">
                     <div>
-                      <Badge variant="outline" className="mb-2 text-red-600 dark:text-red-400 border-red-500/30">Expansion Building</Badge>
+                      <Badge className="mb-2 text-red-600 dark:text-red-400 border-red-500/30">Expansion Building</Badge>
                       <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('expansion').join(', ')}</p>
                     </div>
                     <div>
-                      <Badge variant="outline" className="mb-2 text-amber-700 dark:text-amber-400 border-amber-500/30">Base Building Plus</Badge>
+                      <Badge className="mb-2 text-amber-700 dark:text-amber-400 border-amber-500/30">Base Building Plus</Badge>
                       <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('bbp').join(', ')}</p>
                     </div>
                     <div>
-                      <Badge variant="outline" className="mb-2 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">No Mod</Badge>
+                      <Badge className="mb-2 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">No Mod</Badge>
                       <p className="text-xs text-gray-500 dark:text-neutral-500">{getBuildingServerNames('vanilla').join(', ')}</p>
                     </div>
                     <div className="pt-2">
@@ -657,7 +653,7 @@ export function RulesClient() {
                   <div className="flex items-center gap-2 mb-2">
                     <Cpu className="text-violet-700 dark:text-violet-400 w-5 h-5 shrink-0" />
                     <h2 className="text-xl font-heading font-bold text-gray-900 dark:text-white">Sci-fi Banov archive</h2>
-                    <Badge variant="outline" className="ml-auto border-violet-500/40 text-violet-700 dark:text-violet-400 bg-violet-500/10 text-xs">Banov Map</Badge>
+                    <Badge className="ml-auto border-violet-500/40 text-violet-700 dark:text-violet-400 bg-violet-500/10 text-xs">Banov Map</Badge>
                   </div>
                   <p className="text-sm text-gray-600 dark:text-neutral-400 leading-relaxed">
                     Uses custom <strong className="text-gray-900 dark:text-white">Yrtsk</strong> weapons split across 5 tiers.
@@ -717,8 +713,8 @@ export function RulesClient() {
                 <div className="flex items-center gap-3 mb-4">
                   <p className="text-xs text-gray-500 dark:text-neutral-500 uppercase tracking-widest font-mono">Yrtsk Weapons by Tier</p>
                   <div className="flex gap-2 ml-auto">
-                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 text-xs">Trader T1–3</Badge>
-                    <Badge variant="outline" className="border-violet-500/40 text-violet-700 dark:text-violet-400 bg-violet-500/10 text-xs">Blackmarket T4–5</Badge>
+                    <Badge className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 text-xs">Trader T1–3</Badge>
+                    <Badge className="border-violet-500/40 text-violet-700 dark:text-violet-400 bg-violet-500/10 text-xs">Blackmarket T4–5</Badge>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">

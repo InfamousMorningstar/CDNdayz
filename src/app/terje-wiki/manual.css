@@ -70,7 +70,7 @@
   aspect-ratio: .755;
   transform-style: preserve-3d;
   transform: rotateX(calc(16deg + var(--depth-y, 0deg))) rotateY(calc(-22deg + var(--depth-x, 0deg))) rotateZ(-12deg);
-  transition: transform 650ms cubic-bezier(.2,.8,.2,1);
+  transition: var(--scene-motion);
 }
 
 .manual-book-pages {

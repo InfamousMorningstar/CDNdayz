@@ -12,7 +12,6 @@ import {
 import { useTheme } from '@/components/layout/ThemeProvider';
 import { DiscordLink } from '@/components/ui/DiscordLink';
 import { DISCORD_INVITE_URL } from '@/lib/links';
-import { ScrambleLink, ScrambleText } from '@/components/ui/ScrambleLink';
 
 const mainLinks = [
   { href: '/servers', label: 'Servers', icon: RadioTower },
@@ -71,10 +70,12 @@ export function Navbar() {
     };
   }, [menu]);
 
-  function navLink({ href, label, icon }: (typeof mainLinks)[number]) {
+  function navLink({ href, label, icon: Icon }: (typeof mainLinks)[number]) {
     const active = pathname === href || pathname.startsWith(href + '/');
     return (
-      <ScrambleLink key={href} href={href} label={label} icon={icon} ariaCurrent={active ? 'page' : undefined} onClick={() => setOpenMenu(null)} />
+      <Link key={href} href={href} aria-current={active ? 'page' : undefined} onClick={() => setOpenMenu(null)}>
+        <Icon size={17} aria-hidden="true" /> {label}
+      </Link>
     );
   }
 
@@ -91,7 +92,7 @@ export function Navbar() {
       <div className="v2-shell v2-header-inner">
         <Link className="v2-brand" href="/" onClick={clickBrand} aria-label="CDN DayZ home">
           <Image src="/Logo/Logo.png" alt="" width={38} height={38} />
-          <ScrambleText label="CDN DayZ" />
+          CDN DayZ
         </Link>
         <nav aria-label="Main navigation" className="v2-nav">
           {mainLinks.map(navLink)}
@@ -104,7 +105,7 @@ export function Navbar() {
               onClick={() => setOpenMenu(menu === 'resources' ? null : { kind: 'resources', path: pathname })}
             >
               <Compass size={17} aria-hidden="true" />
-              <ScrambleText label="Resources" />
+              Resources
               <ChevronDown size={14} aria-hidden="true" />
             </button>
             <div id="site-resources" className="v2-dropdown" hidden={menu !== 'resources'}>
@@ -117,7 +118,7 @@ export function Navbar() {
             {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
           <DiscordLink href={DISCORD_INVITE_URL} className="v2-button v2-button-small v2-header-discord">
-            <ScrambleText label="Discord" /> <ArrowUpRight size={14} aria-hidden="true" />
+            Discord <ArrowUpRight size={14} aria-hidden="true" />
           </DiscordLink>
           <button
             ref={mobileButton}
@@ -136,7 +137,7 @@ export function Navbar() {
         <div className="v2-shell">
           {mainLinks.map(navLink)}
           {resourceLinks.map(navLink)}
-          <DiscordLink href={DISCORD_INVITE_URL} onClick={() => setOpenMenu(null)}><ScrambleText label="Join Discord" /> <ArrowUpRight size={16} aria-hidden="true" /></DiscordLink>
+          <DiscordLink href={DISCORD_INVITE_URL} onClick={() => setOpenMenu(null)}>Join Discord <ArrowUpRight size={16} aria-hidden="true" /></DiscordLink>
         </div>
       </nav>
     </header>

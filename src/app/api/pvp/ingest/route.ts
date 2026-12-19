@@ -12,7 +12,7 @@
  *     "events": [PvPEvent, ...]
  *   }
  *
- * Response: { accepted, duplicates, rejected }
+ * Response: { accepted, duplicates, rejected, backend }
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -60,11 +60,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server not allowed for this key' }, { status: 403 });
   }
 
+  const info = getStoreInfo();
+  if (info.backend === 'unavailable') {
+    return NextResponse.json({ error: 'PvP storage unavailable' }, { status: 503 });
+  }
   const now = Date.now();
   const typedEvents = events.map(event => parsePvPEvent(event, serverId, now)).filter(event => event !== null);
   const result = await ingestEvents(serverId, typedEvents);
   result.rejected += events.length - typedEvents.length;
-  const info = await getStoreInfo();
 
   return NextResponse.json({ ...result, backend: info.backend });
 }

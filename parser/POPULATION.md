@@ -31,7 +31,7 @@ A successful acknowledgement removes the batch, including rejected rows. HTTP 40
 - Each upload contains a CDN server ID and up to 96 timestamped counts. The population endpoint rejects unknown fields. Player names, identities, positions, raw logs and combat records are excluded. The existing PvP feed is separate. No Steam accounts or progression are required.
 - Arrivals and departures count connection events, including reconnects. They are included only between consecutive headers 4–6 minutes apart in the same log. The first reading after rotation or a gap starts a new interval.
 - Each five-minute UTC slot keeps its newest log reading. Log data takes priority over overlapping queries. The raw window is seven days, with hourly summaries up to one year. Older summaries preserve the peak and low, with their time known to the hour. Counts arriving more than seven days late expire. Coverage measures observed player counts against expected intervals. It cannot establish server uptime.
-- The dashboard hides the latest count after 12 minutes without a reading. Charts use browser time. The weekly grid and hourly estimates use UTC. Estimates reflect past activity and can miss unusual events or wipes.
+- The dashboard hides the latest count after 12 minutes without a log reading, or 45 minutes without a query. Charts use browser time. The weekly grid and hourly estimates use UTC. Estimates reflect past activity and can miss unusual events or wipes.
 
 ## Offline checks
 

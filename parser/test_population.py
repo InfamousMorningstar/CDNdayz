@@ -2,6 +2,7 @@
 import io
 import json
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
@@ -65,6 +66,74 @@ class PopulationTest(unittest.TestCase):
             config["website"]["adm_clock"] = "invalid"
             with self.assertRaisesRegex(ValueError, "adm_clock"):
                 load_config(Path(__file__))
+
+    def test_pvp_requires_https_except_for_local_http(self):
+        web = {"ingest_key": "pvp"}
+        with patch("parser.yaml.safe_load", return_value={"website": web, "servers": [vars(self.server)]}):
+            for host in ("https://example.invalid", "http://localhost:3000", "http://127.0.0.1", "http://[::1]"):
+                web["ingest_url"] = host + "/api/pvp/ingest"
+                self.assertEqual(load_config(Path(__file__)).website.ingest_url, web["ingest_url"])
+            for host in ("http://example.invalid", "http://localhost.example.invalid", "ftp://localhost",
+                         "http://example.invalid\\@localhost", "https://"):
+                web["ingest_url"] = host + "/api/pvp/ingest"
+                with self.subTest(host=host), self.assertRaisesRegex(ValueError, "HTTPS"):
+                    load_config(Path(__file__))
+
+    def test_agent_limits(self):
+        config = {"website": vars(self.config.website), "servers": [vars(self.server)]}
+        with patch("parser.yaml.safe_load", return_value=config):
+            for size in (1, 1000):
+                config["agent"] = {"batch_size": size}
+                self.assertEqual(load_config(Path(__file__)).agent.batch_size, size)
+            for field, values in [("batch_size", [0, -1, 1001, 1.5, True]),
+                                  ("poll_interval_sec", [0, -1]), ("request_timeout_sec", [0, -1])]:
+                for value in values:
+                    config["agent"] = {field: value}
+                    with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
+                        load_config(Path(__file__))
+
+    def test_pvp_queue_requires_an_integer_acknowledgement(self):
+        feed = Agent(self.config).shipper
+        feed.queue.enqueue("namalsk", [{"id": "test"}])
+        original = feed.queue.path.read_bytes()
+        for status, body in [(200, "not JSON"), (200, "[]"), (200, "{}"), (200, '{"accepted":true}'),
+                             (200, '{"accepted":"1"}'), (200, '{"accepted":0.5}'), (200, '{"accepted":-1}'),
+                             (200, '{"accepted":2}')]:
+            response = requests.Response()
+            response.status_code = status
+            response._content = body.encode()
+            feed = Agent(self.config).shipper
+            feed.queue.path.write_bytes(original)
+            feed.session.post = Mock(return_value=response)
+            with self.subTest(status=status, body=body):
+                feed.flush()
+                self.assertEqual(feed.queue.path.read_bytes(), original)
+        feed = Agent(self.config).shipper
+        feed.session.post = Mock(return_value=Mock(status_code=200, json=lambda: {"accepted": 0, "duplicates": 1}))
+        feed.flush()
+        self.assertFalse(feed.queue.path.read_bytes())
+
+    def test_permanently_refused_batch_does_not_block_other_servers(self):
+        for population in (False, True):
+            for status in (400, 413):
+                agent = Agent(self.config)
+                feed = agent.population if population else agent.shipper
+                now = int(time.time() * 1000)
+                feed.queue.enqueue("retired", [{"id": "a", "ts": now}])
+                feed.queue.enqueue("namalsk", [{"id": "b", "ts": now}])
+                feed.session.post = Mock(side_effect=[Mock(status_code=status, text="refused", headers={}),
+                                                      Mock(status_code=200, json=lambda: {"accepted": 1})])
+                with self.subTest(population=population, status=status):
+                    feed.flush()
+                    self.assertEqual(feed.session.post.call_count, 2)
+                    self.assertFalse(feed.queue.path.read_bytes())
+
+    def test_population_retries_an_invalid_accepted_count(self):
+        feed = Agent(self.config).population
+        feed.session.post = Mock(return_value=Mock(status_code=200, json=lambda: {"accepted": False}))
+        with patch("parser.time.time", return_value=1767315600):
+            feed.ship("namalsk", [{"ts": 1767311700000}])
+        self.assertTrue(feed.queue.path.read_bytes())
 
     def test_spring_forward_and_utc_use_the_same_clock_for_both_feeds(self):
         class EasternTime(datetime):

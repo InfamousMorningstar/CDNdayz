@@ -120,7 +120,7 @@ export async function PUT(request: NextRequest) {
 
         if (newsData.length > 50 || newsData.some(item =>
             !item || typeof item !== 'object' || Array.isArray(item) ||
-            typeof item.message !== 'string' || item.message.length > 500 ||
+            typeof item.message !== 'string' || item.message.length > 200 ||
             [item.id, item.type, item.date, item.publishedAt].some(value => typeof value === 'string' && value.length > 128)
         )) {
             return NextResponse.json({ error: 'Invalid or oversized news items' }, { status: 400 });

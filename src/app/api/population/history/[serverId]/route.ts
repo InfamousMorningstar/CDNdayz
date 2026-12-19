@@ -2,7 +2,7 @@
  * GET /api/population/history/[serverId]?range=1d
  *
  * Returns raw snapshots for one server within the requested time window.
- * The analytics are computed client-side so the API stays thin and cacheable.
+ * The intelligence endpoint computes analytics separately.
  *
  * Query params:
  *   range — one of: 6h | 1d | 7d | 30d | 90d | 6m | 1y   (default: 1d)
@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSnapshots } from '@/lib/population-store';
-import { TimeRange } from '@/types/intelligence';
+import type { TimeRange } from '@/types/intelligence';
 
 const RANGE_DAYS: Record<TimeRange, number> = {
   '6h':  0.25,
@@ -41,6 +41,8 @@ export async function GET(
     );
   } catch (err) {
     console.error(`[population/history] Error for ${serverId}:`, err);
-    return NextResponse.json({ error: 'Failed to fetch history' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to fetch history' }, {
+      status: 500, headers: { 'Cache-Control': 'no-store' },
+    });
   }
 }

@@ -5,7 +5,7 @@ export const medicineCategories = [
   'Symptoms and survival',
 ] as const;
 
-export type MedicineCategory = (typeof medicineCategories)[number];
+type MedicineCategory = (typeof medicineCategories)[number];
 
 type MedicineEntry = {
   name: string;

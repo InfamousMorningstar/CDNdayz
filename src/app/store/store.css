@@ -49,8 +49,8 @@
   height: var(--case-height);
   position: relative;
   transform-style: preserve-3d;
-  transform: rotateX(calc(-21deg + var(--depth-x, 0deg))) rotateY(calc(-30deg + var(--depth-y, 0deg))) rotateZ(7deg);
-  transition: transform 230ms ease-out;
+  transform: rotateX(calc(-21deg + var(--depth-y, 0deg))) rotateY(calc(-30deg + var(--depth-x, 0deg))) rotateZ(7deg);
+  transition: var(--scene-motion);
 }
 .store-case-face { position: absolute; transform-style: preserve-3d; border-radius: 8px; }
 .store-case-front {

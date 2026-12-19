@@ -56,14 +56,12 @@ export function FooterTicTacToe() {
   const isLight = theme === 'light';
   const [board, setBoard] = useState<Cell[]>(Array(9).fill(null));
   const [status, setStatus] = useState('Your move, Human.');
-  const [cheatFlag, setCheatFlag] = useState(false);
 
   const isBoardFull = useMemo(() => board.every((cell) => cell !== null), [board]);
 
   const resetGame = () => {
     setBoard(Array(9).fill(null));
     setStatus('Your move, Human.');
-    setCheatFlag(false);
   };
 
   const play = (index: number) => {
@@ -71,16 +69,15 @@ export function FooterTicTacToe() {
 
     const next = [...board];
     next[index] = 'X';
+    const jammed = winner(next, 'X');
 
     // Cheat layer: if player forms a winning line, silently jam it.
-    if (winner(next, 'X')) {
+    if (jammed) {
       const line = winningLine(next, 'X');
       if (line) {
         const sabotage = line.find((idx) => idx !== index) ?? line[0];
         next[sabotage] = 'O';
       }
-      setCheatFlag(true);
-      setStatus('Signal jam detected. Nice try.');
     }
 
     const aiPick = bestAIMove(next);
@@ -92,11 +89,8 @@ export function FooterTicTacToe() {
       setStatus('CDN Ops AI wins. Always.');
     } else if (next.every((cell) => cell !== null)) {
       setStatus('Stalemate. Network remains online.');
-    } else if (cheatFlag) {
-      setStatus('Your move. The AI is watching.');
-      setCheatFlag(false);
     } else {
-      setStatus('Your move.');
+      setStatus(jammed ? 'Signal jam detected. Nice try.' : 'Your move.');
     }
 
     setBoard(next);
@@ -105,7 +99,7 @@ export function FooterTicTacToe() {
   return (
     <div className="w-full md:w-auto md:min-w-[280px]">
       <div className={`rounded-2xl backdrop-blur-md p-3 text-center ${isLight ? 'border border-gray-200 bg-white/85 shadow-sm' : 'border border-white/10 bg-black/45'}`}>
-        <p className={`text-[10px] font-mono uppercase tracking-[0.16em] ${isLight ? 'text-red-600' : 'text-red-400'}`}>Tic-Tac-Toe: Ops Mode</p>
+        <p className={`text-[11px] font-mono uppercase tracking-[0.16em] ${isLight ? 'text-red-600' : 'text-red-400'}`}>Tic-Tac-Toe: Ops Mode</p>
         <p className={`mt-1 text-xs ${isLight ? 'text-gray-600' : 'text-neutral-300'}`}>You are X. The AI is O and absolutely not fair.</p>
 
         <div className="mt-4 grid w-fit grid-cols-[repeat(3,3rem)] grid-rows-[repeat(3,3rem)] gap-2 mx-auto">

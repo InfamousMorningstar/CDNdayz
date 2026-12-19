@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCounts, saveCounts, readCounts, combineHistory, activitySummary, STEP, WEEK, HOUR } from '../src/lib/population-engine.ts';
-import { computeAnalytics } from '../src/lib/population-analytics.ts';
+import { registerHooks } from 'node:module';
+import { computeAnalytics, summarizePopulation } from '../src/lib/population-analytics.ts';
 
 // Unit tests must never reach a remote store.
 delete process.env.KV_REST_API_URL;
@@ -13,6 +13,19 @@ delete process.env.POPULATION_INGEST_KEY_FIVEM_BOX;
 delete process.env.POPULATION_LOGS_FROM;
 delete process.env.VERCEL;
 process.env.NODE_ENV = 'test';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'next/server') return next('next/server.js', context);
+    if (specifier.startsWith('@/')) {
+      return next(new URL('../src/' + specifier.slice(2) + '.ts', import.meta.url).href, context);
+    }
+    if (specifier === './population-engine') return next('./population-engine.ts', context);
+    return next(specifier, context);
+  },
+});
+
+const { parseCounts, saveCounts, readCounts, combineHistory, activitySummary, STEP, WEEK, HOUR } =
+  await import('../src/lib/population-engine.ts');
 const now = Date.UTC(2026, 11, 19, 4);
 const server = { id: 'namalsk', name: 'Namalsk' };
 const row = { ts: now - STEP, players: 0, capacity: 60 };
@@ -39,34 +52,48 @@ test('overlapping readings, retries and partial-hour traffic stay distinct', asy
   const history = combineHistory([query, { ...query, timestamp: row.ts - STEP }], counts);
   assert.deepEqual(history.map(s => s.playerCount), [19, 1]);
   const activity = activitySummary(history, now);
-  assert.deepEqual([activity.latest.source, activity.joins, activity.leaves, activity.intervals], ['adm', 2, 1, 1]);
+  assert.deepEqual(activity, {
+    latest: { ts: newer.ts, players: 1, capacity: 60, source: 'adm', status: 'online' },
+    joins: 2, leaves: 1, intervals: 1,
+  });
   assert.equal(activitySummary(history, now + HOUR).joins, null);
   assert.equal(activitySummary([], now).latest, null);
 });
 
 test('hourly data preserves extrema and averages count actual readings across gaps', () => {
   const sample = { serverId: server.id, serverName: server.name, timestamp: now - HOUR, playerCount: 0, maxPlayers: 0, status: 'online' };
-  const result = computeAnalytics(server.id, server.name, [
+  const result = computeAnalytics(server.id, summarizePopulation([
     { ...sample, timestamp: now - 5 * HOUR, hourly: true, playerCount: 12, samples: 3, peak: 22, low: 4 }, sample,
     { ...sample, status: 'offline', timestamp: now },
-  ], '6h');
+  ], '6h'), now);
   assert.deepEqual([result.avgPlayers, result.peakPlayers, result.lowestPlayers, result.dataPointCount, result.coverage], [9, 22, 0, 4, 6]);
   const overlapping = combineHistory([{ ...sample, hourly: true }], [{ ...sample, source: 'adm', timestamp: sample.timestamp + STEP }]);
   assert.equal(overlapping.length, 1);
 });
 
+test('weekly patterns and chart keep only displayed fields and weight hourly samples', () => {
+  const rows = Array.from({ length: 24 }, (_, i) => ({
+    serverId: server.id, serverName: server.name, timestamp: now - (24 - i) * HOUR,
+    status: 'online', playerCount: i, maxPlayers: 60, samples: 3, hourly: true, peak: i + 2,
+  }));
+  const result = computeAnalytics(server.id, summarizePopulation(rows, '7d'), now);
+  assert.deepEqual(Object.keys(result).sort(), [
+    'avgPlayers', 'busiestHour', 'coverage', 'dataPointCount', 'forecast', 'heatmapData',
+    'lowestPlayers', 'peakPlayers', 'quietestHour', 'serverId', 'snapshots', 'timeRange',
+    'trendDirection', 'trendPercent',
+  ]);
+  assert.deepEqual(result.snapshots[0], { timestamp: now - 24 * HOUR, playerCount: 0, samples: 3, peak: 2 });
+  const { cells, hasEnoughData } = result.heatmapData;
+  assert.equal(hasEnoughData, true);
+  assert.equal(cells.length, 168);
+  assert.deepEqual(cells[5 * 24 + 4], { day: 5, hour: 4, avgPlayers: 0 });
+  assert.deepEqual(cells[0], { day: 0, hour: 0, avgPlayers: null });
+  assert.deepEqual([result.busiestHour, result.quietestHour, result.trendDirection], [3, 4, 'up']);
+  assert.equal(result.forecast.length, 6);
+  assert.deepEqual(result.forecast[0], { hourOffset: 1, label: '5am', predictedPlayers: 1 });
+});
+
 test('authenticated report reaches analytics, excludes foreign servers and retries safely', async () => {
-  const { registerHooks } = await import('node:module');
-  const hook = registerHooks({
-    resolve(specifier, context, next) {
-      if (specifier === 'next/server') return next('next/server.js', context);
-      if (specifier.startsWith('@/lib/')) {
-        return next(new URL('../src/' + specifier.slice(2) + '.ts', import.meta.url).href, context);
-      }
-      if (specifier === './population-engine') return next('./population-engine.ts', context);
-      return next(specifier, context);
-    },
-  });
   try {
     const { POST } = await import('../src/app/api/population/ingest/route.ts');
     const { GET } = await import('../src/app/api/population/intelligence/route.ts');
@@ -99,6 +126,16 @@ test('authenticated report reaches analytics, excludes foreign servers and retri
     assert.equal(report.activity.joins, 3);
     assert.equal(report.analytics.peakPlayers, 3);
     assert.equal(report.compareRows.length, 11);
+    assert.deepEqual(report.compareRows.find(r => r.serverId === 'sakhal'), {
+      serverId: 'sakhal', serverName: 'CDN-Sakhal', latest: report.activity.latest,
+      coverage: 1, avgPlayers: 3, peakPlayers: 3,
+    });
+    const other = await (await GET({ nextUrl: new URL('http://localhost/?serverId=deerisle&range=6h') })).json();
+    assert.equal(other.analytics.serverId, 'deerisle');
+    assert.equal(other.analytics.dataPointCount, 0);
+    assert.equal(other.activity.latest, null);
+    assert.deepEqual(other.compareRows, report.compareRows);
+    assert.equal(other.generatedAt, report.generatedAt);
     process.env.VERCEL = '1';
     const probe = await post('sakhal', 'test', { events: [] });
     assert.equal(probe.status, 200);
@@ -106,25 +143,13 @@ test('authenticated report reaches analytics, excludes foreign servers and retri
     assert.equal((await post('sakhal', 'test', { events: [], playerId: 1 })).status, 400);
     assert.equal((await post('sakhal', 'test')).status, 503);
   } finally {
-    hook.deregister();
     delete process.env.POPULATION_INGEST_KEY_DAYZ_BOX;
     delete process.env.VERCEL;
   }
 });
 
 test('query snapshots fill gaps on both sides of cutover and retries skip the same slot', async t => {
-  const { registerHooks } = await import('node:module');
-  const hook = registerHooks({
-    resolve(specifier, context, next) {
-      if (specifier.startsWith('@/lib/')) {
-        return next(new URL('../src/' + specifier.slice(2) + '.ts', import.meta.url).href, context);
-      }
-      if (specifier === './population-engine') return next('./population-engine.ts', context);
-      return next(specifier, context);
-    },
-  });
   t.after(() => {
-    hook.deregister();
     delete process.env.POPULATION_LOGS_FROM;
     delete process.env.POPULATION_INGEST_KEY_FIVEM_BOX;
   });
@@ -148,4 +173,13 @@ test('query snapshots fill gaps on both sides of cutover and retries skip the sa
   process.env.POPULATION_LOGS_FROM = 'bad-date';
   for (let i = 0; i < 2; i++) assert.equal((await getSnapshots(id, at)).length, 2);
   assert.equal(warn.mock.callCount(), 1);
+});
+
+test('small changes are not exaggerated by rounding the averages first', () => {
+  const at = Date.UTC(2026, 0, 1);
+  // Averages of 1.475 and 1.525 round to 1 and 2, which once reported +100%.
+  const rows = Array.from({ length: 80 }, (_, i) => ({ serverId: 'namalsk', serverName: 'Namalsk', status: 'online',
+    timestamp: at + i * STEP, maxPlayers: 60, playerCount: i % 40 < (i < 40 ? 19 : 21) ? 2 : 1 }));
+  const result = computeAnalytics('namalsk', summarizePopulation(rows, '1d'), at + 80 * STEP);
+  assert.deepEqual([result.trendDirection, result.trendPercent], ['stable', 3]);
 });

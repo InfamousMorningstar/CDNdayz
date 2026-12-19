@@ -19,13 +19,18 @@
 .bench-stage p { color:#fff; padding:24px; }
 .bench-grid { width:92%; display:grid; grid-template-columns:repeat(8,1fr); border:1px solid #83a7a644; }
 .bench-grid button { aspect-ratio:1; position:relative; border:1px solid #83a7a62e; }
-.bench-grid button:hover,.bench-grid button[data-moving=true] { background:#7ac7b454; }
+.bench-grid button[data-moving=true] { background:#7ac7b454; }
 .bench-grid button:focus-visible { z-index:3; outline:2px solid white; }
 .part { position:absolute; inset:0; pointer-events:none; border:0 solid #d2ebe1; }
 .part.Wall,.part.Door,.part.Fence,.part.Gate,.part.ghost { border-top-width:5px; z-index:1; }
 .part.Door,.part.Gate { border-color:#efb768; }
 .part.ghost { display:none; border-color:#80e4cd; }
-.bench-grid button:is(:hover,:focus-visible) .ghost { display:block; }
+.bench-grid button:focus-visible .ghost { display:block; }
+/* Touch screens keep :hover after a tap, which would leave a ghost piece behind. */
+@media (hover:hover) {
+  .bench-grid button:hover { background:#7ac7b454; }
+  .bench-grid button:hover .ghost { display:block; }
+}
 .part.Floor,.part.Foundation { background:repeating-linear-gradient(90deg,#47706b 0 14%,#527c75 14% 16%); }
 .part.Stairs { inset:12%; background:repeating-linear-gradient(#80b8ad 0 9%,transparent 9% 16%); }
 .bench-bill dl { margin-block:12px; }

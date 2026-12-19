@@ -40,17 +40,17 @@
   margin: auto;
   aspect-ratio: 1.52;
   transform-style: preserve-3d;
-  transform: rotateX(calc(10deg + var(--depth-x, 0deg))) rotateY(calc(-21deg + var(--depth-y, 0deg))) rotateZ(-7deg);
-  transition: transform 240ms ease-out;
+  transform: rotateX(calc(10deg + var(--depth-y, 0deg))) rotateY(calc(-21deg + var(--depth-x, 0deg))) rotateZ(-7deg);
+  transition: var(--scene-motion);
 }
 .pvp-broadcast-back,
 .pvp-broadcast-screen,
 .pvp-broadcast-bracket { position: absolute; inset: 0; border-radius: 11px; }
 .pvp-broadcast-back { transform: translate3d(9%, 9%, -30px); border: 1px solid #b8c7ff9e; background: #242d90; box-shadow: 1px 4px 0 #899cff8c, 20px 28px 44px #10114f94; }
 .pvp-broadcast-screen {
-  background-image: linear-gradient(120deg, #15236829, #1b258e00 56%, #7f80fa54), url('/Images/nasdara-v2.webp'), url('/Images/2.jpg');
+  background-image: linear-gradient(120deg, #15236829, #1b258e00 56%, #7f80fa54), url('/Images/nasdara-v2.webp');
   background-color: #293c9f;
-  background-blend-mode: normal, luminosity, luminosity;
+  background-blend-mode: normal, luminosity;
   background-size: cover;
   background-position: center 47%;
   border: 1px solid #e1e8ff;

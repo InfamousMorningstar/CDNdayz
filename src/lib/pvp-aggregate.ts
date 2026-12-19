@@ -28,15 +28,10 @@ function victimDisplay(ev: PvPEvent): string {
   return ev.victimName ?? 'Unknown';
 }
 
-// If a player has had no events for this long while *other* activity has
-// been logged on the server, their disconnect line was likely missed
-// (crash, server restart, log rotation, parser gap) and they are no longer
-// actually online. Used to clear ghost "Active" rows.
+// Expire idle players even when the entire server goes quiet.
 const STALE_ONLINE_MS = 30 * 60 * 1000;
 
-// Hard cap: any session open longer than this is treated as a missed
-// disconnect regardless of recent activity, since real DayZ play sessions
-// don't span half a day without at least one log line.
+// Only estimate playtime when a disconnect is missing.
 const MAX_SESSION_MS = 12 * 60 * 60 * 1000;
 
 interface MutablePlayer {
@@ -75,7 +70,7 @@ function ensure(map: Map<string, MutablePlayer>, id: string, name: string, ts: n
   return p;
 }
 
-export interface AggregateResult {
+interface AggregateResult {
   players: PlayerAggregate[];
   longestShot: LongestShotRecord | null;
   totalKills: number;
@@ -137,10 +132,9 @@ export function aggregate(
     } else if (ev.kind === 'connect') {
       if (!ev.playerId || !ev.playerName) continue;
       const p = ensure(players, ev.playerId, ev.playerName, ev.ts);
-      // If a previous connect was never closed (parser missed the disconnect
-      // due to a crash/restart), cap the orphaned session at the new connect.
+      // A reconnect closes the previous unpaired session.
       if (p.openSessionStart !== null) {
-        p.playtimeMs += Math.max(0, ev.ts - p.openSessionStart);
+        p.playtimeMs += Math.min(MAX_SESSION_MS, ev.ts - p.openSessionStart);
       }
       p.openSessionStart = ev.ts;
     } else if (ev.kind === 'disconnect') {
@@ -153,35 +147,20 @@ export function aggregate(
     }
   }
 
-  // Close any still-open sessions at `now` for playtime totals.
-  for (const p of players.values()) {
-    if (p.openSessionStart !== null) {
-      p.playtimeMs += Math.max(0, now - p.openSessionStart);
-    }
-  }
-
-  // Most recent event timestamp across all processed events. Used as the
-  // "wall clock" for staleness so the leaderboard stays accurate even when
-  // querying historical periods where `Date.now()` is far ahead of the data.
-  const latestGlobalTs = sorted.length > 0 ? sorted[sorted.length - 1].ts : now;
-
   const result: PlayerAggregate[] = [];
   let totalKills = 0;
   let playersOnline = 0;
   for (const p of players.values()) {
+    let isLive = false;
+    if (p.openSessionStart !== null) {
+      const sessionAge = Math.max(0, now - p.openSessionStart);
+      p.playtimeMs += Math.min(MAX_SESSION_MS, sessionAge);
+      isLive = sessionAge < MAX_SESSION_MS && now - p.lastSeenTs < STALE_ONLINE_MS;
+    }
     // Skip ghost players with no meaningful activity.
     if (p.kills === 0 && p.deaths === 0 && p.playtimeMs === 0) continue;
     totalKills += p.kills;
 
-    // A session is "live" only if it is open AND the player has been seen
-    // recently relative to other server activity AND has not exceeded the
-    // absolute max-session cap. Anything else is a missed disconnect.
-    let isLive = false;
-    if (p.openSessionStart !== null) {
-      const sessionAge = latestGlobalTs - p.openSessionStart;
-      const idleFor = latestGlobalTs - p.lastSeenTs;
-      isLive = sessionAge < MAX_SESSION_MS && idleFor < STALE_ONLINE_MS;
-    }
     if (isLive) playersOnline += 1;
 
     result.push({

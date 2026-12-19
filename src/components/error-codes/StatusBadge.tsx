@@ -1,4 +1,3 @@
-import { cn } from '@/lib/utils';
 import type { DayzErrorCode } from '@/data/dayzErrorCodes';
 
 type Status = DayzErrorCode['status'];
@@ -18,19 +17,12 @@ const statusMeta: Record<Status, { label: string; className: string }> = {
   }
 };
 
-type StatusBadgeProps = {
-  status: Status;
-  className?: string;
-};
-
-export function StatusBadge({ status, className }: StatusBadgeProps) {
+export function StatusBadge({ status }: { status: Status }) {
   const meta = statusMeta[status];
 
   return (
-    <span className={cn('error-status', meta.className, className)}>
+    <span className={'error-status ' + meta.className}>
       {meta.label}
     </span>
   );
 }
-
-export const statusBadgeMeta = statusMeta;
