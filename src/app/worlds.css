@@ -1,11 +1,37 @@
 .terrain-showcase { padding: 0 0 clamp(55px, 7vw, 95px); }
-.terrain-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-.terrain-tile { position: relative; isolation: isolate; display: flex; min-height: clamp(165px,21vw,295px); align-items: end; justify-content: space-between; overflow: hidden; border-radius: 18px; background: #273137; padding: 18px; color: white; }
+.terrain-actions { display: flex; align-items: center; gap: 12px; }
+/* Full width, with both edges fading into the page. Clip, not hidden, so
+   focusing a tile cannot scroll the strip out of step with its animation. */
+.terrain-rail {
+  max-width: 2400px;
+  margin-inline: auto;
+  overflow: clip;
+  touch-action: pan-y;
+  user-select: none;
+  mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent);
+}
+.terrain-track { display: flex; width: max-content; will-change: transform; }
+.terrain-track ul { display: flex; }
+/* The gap belongs to each tile, so the two sets are exactly equal. */
+.terrain-track li { width: clamp(262px, 29vw, 440px); padding-right: 12px; }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .terrain-rail { transition: opacity 700ms var(--ease-out), translate 700ms var(--ease-out); }
+  .terrain-rail:not([data-seen]) { opacity: 0; translate: 0 16px; }
+}
+/* Reduced motion: one still row to swipe or scroll. */
+@media (prefers-reduced-motion: reduce) {
+  .terrain-rail { overflow-x: auto; touch-action: auto; scroll-snap-type: x proximity; scroll-padding-inline: 9%; }
+  .terrain-track { padding-inline: 9%; }
+  .terrain-track li { scroll-snap-align: start; }
+  .terrain-copy, .terrain-pause { display: none; }
+}
+.terrain-tile { position: relative; isolation: isolate; display: flex; height: clamp(205px,21vw,315px); align-items: end; justify-content: space-between; overflow: hidden; border-radius: 18px; background: #273137; padding: 18px; color: white; }
 .terrain-tile img { object-fit: cover; object-position: 70% 40%; z-index: -2; transition: transform 440ms var(--ease-out); }
 .terrain-tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg,#111818e8 0%,#11181845 68%,#11181808); }
 .terrain-tile h3, .terrain-tile p { font-family: inherit; }
 .terrain-tile h3 { font-weight: 700; font-size: 1.36rem; letter-spacing: -.035em; }
 .terrain-tile p { font-size: .83rem; color: #eff2ed; }
+.terrain-tile:focus-visible { outline: 2px solid #fff; outline-offset: -5px; border-radius: 18px; }
 .terrain-tile svg { flex: 0 0 auto; margin: 0 0 2px 7px; }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) { .terrain-tile:hover img { transform: scale(1.06); } }
 
@@ -103,8 +129,6 @@
   .admin-tools { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 620px) {
-  .terrain-grid { grid-template-columns: 1fr; }
-  .terrain-tile { min-height: 170px; }
   .calendar-reading { grid-template-columns: 1fr; }
   .calendar-timeline { grid-template-columns: 1fr; gap: 17px; border-top: 0; border-left: 1px solid var(--v2-line); padding: 0 0 0 15px; }
   .calendar-timeline article::before { top: 7px; left: -20px; }
