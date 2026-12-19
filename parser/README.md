@@ -183,7 +183,7 @@ that were never delivered.
 | Service won't start                                  | Check `C:\ProgramData\CDN-PvP-Parser\service-stderr.log` |
 | Times on the scoreboard are hours off                | `adm_clock` in config.yaml doesn't match the log clock   |
 | Events show up but `headshot` is always false        | DayZ is logging hits in a non-standard format — open an issue with a sample line |
-| Scoreboard shows mock data                           | No events have been ingested yet for that period         |
+| Scoreboard is empty                                  | No events have been ingested yet for that period         |
 
 ---
 
@@ -216,7 +216,7 @@ on Vercel:
 | `KV_REST_API_URL` + `KV_REST_API_TOKEN` | Already set for population store; reused |
 
 The scoreboard page (`/pvp-scoreboard`) calls `/api/pvp/stats?period=...`
-and falls back to mock data when the store is empty.
+and shows an empty state when there are no events.
 
 ---
 

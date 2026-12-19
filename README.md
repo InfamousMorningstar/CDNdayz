@@ -1,270 +1,137 @@
 <div align="center">
 
-# 🌐 CDN DayZ — Community Website
+# CDN DayZ
 
-**The official companion website for the CDN DayZ community.**  
-Built with Next.js · Deployed on Vercel
+**The community website for the CDN DayZ servers.**
 
-[![Status](https://img.shields.io/badge/Status-Production-22c55e?style=for-the-badge&logoColor=white)](https://cdndayz.com)
-[![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
-[![Private](https://img.shields.io/badge/Access-Private_Community-DC143C?style=for-the-badge&logoColor=white)]()
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Vercel](https://img.shields.io/badge/Hosted_on-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com)
 
----
-
-**🔗 Live Site: [cdndayz.com](https://cdndayz.com)**
+**[www.cdndayz.com](https://www.cdndayz.com)**
 
 </div>
 
----
+Players use the site to find a server, get set up, read the rules and plan their next run. It is built for CDN and is not a template. CDN DayZ is an independent community and is not affiliated with Bohemia Interactive.
 
-## 🗺️ Overview
+## What's on the site
 
-CDN DayZ is a **private, production-grade community website** — not a public template. It provides members with real-time server intelligence, store access, rules, wipe information, and more. It is deployed exclusively for the **CDN DayZ** community at [cdndayz.com](https://cdndayz.com).
-
-> [!IMPORTANT]
-> This is a **private community website**. It is not designed to run on personal machines or be self-hosted by others.
-
----
-
-## ✨ Feature Highlights
-
-<table>
-<tr>
-<td width="50%">
-
-### 📚 Terje & BoomLay Wiki
-Tabbed in-game reference covering Terje Medicine conditions and BoomLay's Things craftables — fully cited from the official mod sources.
-
-</td>
-<td width="50%">
-
-### 📊 Server Intelligence
-Live population tracking with trend analysis, peak windows, weekday traffic profiles, cross-server comparison, and forecast panels.
-
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-### 🔴 Live Server Status
-Real-time server population, map info, and online/offline state powered by GameDig queries.
-
-</td>
-<td width="50%">
-
-### 🗓️ Wipe Information
-Next wipe dates, schedules, and history — surfaced on the wipe info page.
-
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-### 🛠️ Error Codes Hub
-Full searchable DayZ error code database with troubleshooting guidance, source references, and category filtering.
-
-</td>
-<td width="50%">
-
-### 📰 News & Ticker
-Official DayZ news feed integration with a live scrolling news ticker on the homepage.
-
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-### 📋 Rules & FAQ
-Community rules hub with hardcore policy callouts, collapsible FAQ (Gameplay, Rules, Technical), and support CTA. Includes a dedicated **Sci-fi Server** tab covering Yrtsk weapon tiers, rep progression, dungeon rules, and unique server mechanics.
-
-</td>
-<td width="50%">
-
-### 🛒 Store & Support
-Tabbed store catalog routed to channel-specific Discord links, with direct support CTAs throughout.
-
-</td>
-</tr>
-</table>
-
----
-
-## 📊 Server Intelligence System
-
-[![KV](https://img.shields.io/badge/Storage-Vercel_KV_(Redis)-DC382D?style=flat-square&logo=redis&logoColor=white)]()
-[![Scheduler](https://img.shields.io/badge/Scheduler-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)]()
-[![Data Policy](https://img.shields.io/badge/Data_Policy-No_Fabrication-f59e0b?style=flat-square)]()
-
-### Data Pipeline
-
-```
-GitHub Actions (every 5 min)
-         │
-         ▼ POST /api/population/snapshot  (auth required)
-         │
-         ▼ GameDig query → normalize
-         │
-         ▼ Vercel KV write
-              ├── Raw snapshots   (short/mid-range, high fidelity)
-              └── Hourly buckets  (long-range, up to 1 year)
-```
-
-### Analytics Surface (Servers Page)
-
-| Panel | Description |
+| Page | What it does |
 |---|---|
-| **Population Chart** | BI-style historical population with time-range selector |
-| **Stat Cards** | Current trend, momentum, volatility, reliability |
-| **Tonight at a Glance** | Peak/off-peak hour windows and current session context |
-| **Weekday Traffic** | Day-of-week traffic profiles and best-time-to-play signals |
-| **Forecast Panel** | Forward-looking estimate with confidence based on sample depth |
-| **Server Compare** | Side-by-side cross-server snapshot comparison |
+| `/` | Live servers, CDN announcements and official DayZ news |
+| `/servers` | Server directory with PvE, PvP and Hardcore labels, filters, favorites, a server finder and joining steps. The Analytics tab shows population history |
+| `/maps` | Guides and walkthroughs for nine maps, with an optional interactive map |
+| `/new-player` | First steps for new players |
+| `/planner` | Base planner with a 3D view, material estimates and share links |
+| `/terje-wiki` | Terje Medicine guide with a symptom checker, and a BoomLay's Things reference |
+| `/features` | Building systems and the mod list for each server |
+| `/rules`, `/rules/building` | Community rules, building rules and FAQ |
+| `/wipe-info` | Next wipe window, last wipe and what carries over |
+| `/events` | Upcoming and past community events |
+| `/pvp-scoreboard` | Kills, longest shots and playtime from server logs |
+| `/dayz-error-codes` | Searchable error codes with fixes |
+| `/store` | How to make a voluntary donation |
+| `/legal/privacy`, `/legal/terms` | Privacy policy and terms |
+| `/admin` | Staff editor for announcements and wipe dates |
+
+`/faq`, `/map`, `/status` and `/wipes` redirect to their current pages.
+
+## How it works
+
+```text
+Game servers ── live query (GameDig) ─────────────► /api/servers ──────────► Directory
+
+GitHub Actions ── every 5 minutes ────────────────► /api/population/snapshot ─┐
+Log parser on each game machine ─┬─ player counts ► /api/population/ingest ───┼─► Redis ─► Analytics
+                                 └─ PvP events ───► /api/pvp/ingest ──────────┴─► Redis ─► Scoreboard
+```
+
+- **Server roster:** [`src/lib/servers.ts`](src/lib/servers.ts) is the single list of servers. It also decides which machine's key may report for each one.
+- **Population:** the scheduled GitHub job queries every server. The log parser can send more accurate counts and takes priority when both exist. Missing readings stay missing and are never filled in.
+- **Scoreboard:** the parser sends kills and connections. Game IDs are replaced with short codes before anything is published.
+- **Log parser:** a small Windows program in [`parser/`](parser/README.md). It only makes outgoing HTTPS requests, so the game machines need no open ports.
+
+## Run it locally
+
+You need Node.js 22.17 or newer.
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open <http://localhost:3000>. Without Redis settings the site uses local files and memory, which is enough for most work.
 
 > [!WARNING]
-> **No synthetic data.** Missing historical buckets are represented as missing — never filled with zeros or estimated values. Forecasts are only generated when historical coverage is sufficient.
+> Do not put the production Redis settings in `.env.local`, and do not open the scoreboard on a preview that shares them. The first scoreboard read moves older PvP history to a new storage format, and it should only happen on the live site.
 
----
+### Settings
 
-## 🌐 Pages
-
-| Route | Description |
+| Variable | Needed for |
 |---|---|
-| `/` | Homepage with news ticker, server list, quick start, and CTAs |
-| `/servers` | Live server status + full intelligence dashboard |
-| `/wipe-info` | Next wipe dates, schedules, and history |
-| `/features` | Features & Mods overview with live mod inventory |
-| `/rules` | Community rules, hardcore policy, and collapsible FAQ |
-| `/new-player` | New player onboarding guide |
-| `/join` | How to join guide and launcher instructions |
-| `/store` | Tabbed store catalog with Discord-routed support links |
-| `/events` | Community events |
-| `/dayz-error-codes` | Searchable error codes hub with troubleshooting guidance |
-| `/legal/privacy` | Privacy policy |
-| `/legal/terms` | Terms of service |
+| `ADMIN_PASSWORD` | Signing in at `/admin` |
+| `CDN_SESSION_SECRET` | Signing the admin session. At least 32 random characters |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis storage. Required in production |
+| `CRON_SECRET` | Letting the scheduled job save population snapshots |
+| `PVP_INGEST_KEY_DAYZ_BOX`, `PVP_INGEST_KEY_FIVEM_BOX` | PvP events from each game machine |
+| `POPULATION_INGEST_KEY_DAYZ_BOX`, `POPULATION_INGEST_KEY_FIVEM_BOX` | Player counts from each game machine. Optional |
+| `POPULATION_LOGS_FROM` | Recording when log-based counts took over. Optional |
+| `NEXT_PUBLIC_DISCORD_INVITE_URL`, `NEXT_PUBLIC_DISCORD_SUPPORT_CHANNEL_URL` | Discord links. Optional |
 
----
+Every ingest key must be different. Never commit real values.
 
-## 🔌 API Reference
+### Checks
 
-<details>
-<summary><strong>Server & Mods</strong></summary>
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-| Endpoint | Method | Description |
+[CI](.github/workflows/ci.yml) runs the same checks on pull requests and on `main`. The parser has its own tests, described in [its README](parser/README.md).
+
+## API
+
+| Endpoint | Method | Access |
 |---|---|---|
-| `/api/servers` | `GET` | Live server status, population, and map data |
-| `/api/server-mods` | `GET` | Launcher-verified mod details per server |
+| `/api/servers` | GET | Public. Live status and player counts |
+| `/api/server-mods` | GET | Public. Mods for each server |
+| `/api/news` | GET | Public. Official DayZ news |
+| `/api/news-ticker` | GET, PUT | Public to read, staff to change |
+| `/api/wipe-dates` | GET, PUT | Public to read, staff to change |
+| `/api/population/intelligence` | GET | Public. Analytics for one server and range |
+| `/api/population/history/[serverId]` | GET | Public. Population readings |
+| `/api/pvp/stats` | GET | Public. Scoreboard data |
+| `/api/population/snapshot` | GET, POST | `CRON_SECRET` |
+| `/api/population/ingest` | POST | Population key for that machine |
+| `/api/pvp/ingest` | POST | PvP key for that machine |
+| `/api/admin/auth` | GET, POST, DELETE | Staff sign-in status, sign-in and sign-out |
 
-</details>
+## Deployment
 
-<details>
-<summary><strong>News</strong></summary>
+Vercel hosts the site. Before releasing:
 
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/news` | `GET` | Official DayZ news feed |
-| `/api/news-ticker` | `GET` | Condensed ticker content for homepage bar |
+1. Set the variables above for Production in Vercel.
+2. Deploy the website before installing or upgrading the log parser, because its installer checks the keys against the live site.
+3. Make sure the **Population Snapshot Collector** workflow is enabled in GitHub Actions. GitHub turns scheduled workflows off after a long quiet period.
 
-</details>
+Automatic deployments are switched off for the `review-cdn-community-tools` branch in [`vercel.json`](vercel.json).
 
-<details>
-<summary><strong>Population Intelligence</strong></summary>
+## More documentation
 
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/population/snapshot` | `POST` | 🔒 Protected — scheduler captures population snapshots |
-| `/api/population/history/[serverId]` | `GET` | Historical population points for time-window selection |
-| `/api/population/intelligence` | `GET` | Aggregated intelligence payload (cached) |
+- [Admin panel setup](ADMIN_SETUP.md)
+- [Community tools: maps, planner and server finder](COMMUNITY_TOOLS.md)
+- [Log parser overview](parser/README.md) and [step-by-step setup](parser/SETUP.md)
+- [Population reporting from server logs](parser/POPULATION.md)
 
-</details>
+## Credits
 
-<details>
-<summary><strong>Wipe Dates</strong></summary>
+- [Terje Medicine](https://github.com/TerjeBruoygard/TerjeMods) by Terje Bruoygard and contributors
+- BoomLay's Things by BoomLay, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+- Interactive maps by [XAM](https://dayz.xam.nu/)
+- Server queries by [GameDig](https://github.com/gamedig/node-gamedig)
 
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/wipe-dates` | `GET` | Next and recent wipe dates for all servers |
-
-</details>
-
-<details>
-<summary><strong>Admin</strong></summary>
-
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/admin/auth` | `POST` | Admin authentication |
-| `/api/news` | `POST/PUT/DELETE` | 🔒 News content management |
-| `/api/wipe-dates` | `POST/PUT/DELETE` | 🔒 Wipe date management |
-
-</details>
-
----
-
-## 🛠️ Tech Stack
-
-<div align="center">
-
-[![Next.js](https://img.shields.io/badge/Next.js_15-App_Router-000000?style=for-the-badge&logo=nextdotjs)](https://nextjs.org)
-[![React](https://img.shields.io/badge/React-Latest-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://typescriptlang.org)
-[![Tailwind](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-
-[![Framer Motion](https://img.shields.io/badge/Framer_Motion-Animation-FF0055?style=for-the-badge&logo=framer&logoColor=white)](https://www.framer.com/motion/)
-[![Recharts](https://img.shields.io/badge/Recharts-Charts-22c55e?style=for-the-badge)](https://recharts.org)
-[![Lucide](https://img.shields.io/badge/Lucide_React-Icons-f59e0b?style=for-the-badge)](https://lucide.dev)
-
-[![GameDig](https://img.shields.io/badge/GameDig-Server_Query-DC2626?style=for-the-badge)](https://github.com/gamedig/node-gamedig)
-[![Vercel KV](https://img.shields.io/badge/Vercel_KV-Redis%2FKV-000000?style=for-the-badge&logo=vercel)](https://vercel.com/storage/kv)
-[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/features/actions)
-
-</div>
-
----
-
-## 🔄 Changelog
-
-<details>
-<summary><strong>April 2026 — Error Codes Hub</strong></summary>
-
-- Released **DayZ Error Codes** hub at `/dayz-error-codes`:
-  - Search and category filtering
-  - Per-code troubleshooting guidance with source-linked references
-- Admin content workflows: news/wipe editor components, expanded API coverage
-- Global design system polish: standardized headers, badge patterns, typography, card/button spacing
-
-</details>
-
-<details>
-<summary><strong>March–April 2026 — Server Intelligence & Store Overhaul</strong></summary>
-
-- Released **Server Intelligence** dashboard on `/servers`:
-  - Population telemetry, BI-style charting, trend/volatility/reliability indicators
-  - Weekday traffic profiles, forecast panel, cross-server comparison
-  - Hybrid KV retention (raw snapshots + hourly aggregates, up to 1 year)
-  - Data-first policy: no synthetic analytics, no zero-fill fabrication
-- **Store overhaul**: removed public prices, tabbed catalog flow, channel-specific Discord routing
-- **Discord UX**: app-first deep-link behavior across all CTAs with web fallback
-- Expanded legal surface: privacy policy, terms of service, footer/nav integration
-
-</details>
-
-<details>
-<summary><strong>February–March 2026 — Rules, Accessibility & Platform</strong></summary>
-
-- **Features & Mods** page with live mod inventory via DayZSA query proxy
-- **Rules & FAQ** expansion: hardcore callout, categorized collapsible FAQ, donation terminology
-- Accessibility: skip-to-content, focus-visible styling, keyboard interactions, section labeling
-- Platform: canonical Discord link constants, reduced-motion cinematic background, `rel="noopener noreferrer"` standardization
-
-</details>
-
----
-
-<div align="center">
-
-**Built exclusively for the CDN DayZ community · [cdndayz.com](https://cdndayz.com)**
-
-</div>
-
+DayZ and Bohemia Interactive names and logos are trademarks of their respective owners.

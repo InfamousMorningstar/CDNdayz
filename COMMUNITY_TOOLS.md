@@ -3,7 +3,7 @@
 ## Before deployment
 
 - Set a different private `CDN_SESSION_SECRET` for each environment. Generate 48 random bytes with a secret manager. All instances in one environment must share it. Rotating it signs administrators out. Admin login also requires `ADMIN_PASSWORD`.
-- Check `KV_REST_API_URL`, `KV_REST_API_TOKEN` and the parser keys (`PVP_INGEST_KEY_DAYZ_BOX`, `PVP_INGEST_KEY_FIVEM_BOX`). The existing PvP scoreboard uses Redis for its log history. News and wipe storage also check `KV_URL`. Never send test log events to a production store.
+- Check `KV_REST_API_URL`, `KV_REST_API_TOKEN` and the parser keys (`PVP_INGEST_KEY_DAYZ_BOX`, `PVP_INGEST_KEY_FIVEM_BOX`). The existing PvP scoreboard uses Redis for its log history. Never send test log events to a production store.
 - Enter a confirmed wipe window and its UTC expiry through the admin editor. Earlier free-text windows without expiry stay hidden. Upcoming events require a scheduled start.
 
 ## What players see
@@ -16,4 +16,4 @@
 
 ## Checks
 
-Use Node 22.17 or newer. Run `node --experimental-strip-types --test scripts/community.test.mjs` and `npm run build -- --webpack`. The tests disable remote storage inside their own process.
+Use Node 22.17 or newer. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The tests disable remote storage inside their own process.
