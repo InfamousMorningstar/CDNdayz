@@ -71,7 +71,7 @@ export function EasterEggs() {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('cdn:easter-logo-streak', onLogoStreak);
 
-    // Friendly console clue for curious players.
+    // Little hint for anyone nosy enough to open the console.
     console.info('[CDN OPS] Looking for secrets? Try the classics.');
 
     return () => {

@@ -11,8 +11,8 @@ export default function Model({ parts }: { parts: Piece[] }) {
   useEffect(() => {
     const parent = host.current;
     if (!parent) return;
-    // A canvas keeps one GL context for life, so each run needs its own;
-    // reusing one after forceContextLoss() below would leave 3D dead.
+    // Needs a new canvas every time. Once forceContextLoss() below kills the old
+    // one, 3D never comes back on it.
     const el = document.createElement('canvas');
     el.setAttribute('role', 'img');
     el.setAttribute('aria-label', '3D base model. Drag to orbit and pinch or scroll to zoom.');
@@ -109,8 +109,7 @@ export default function Model({ parts }: { parts: Piece[] }) {
       grid.dispose();
       box.dispose();
       palette.forEach(m=>m.dispose());
-      // Release the GL context now instead of waiting for GC; browsers cap
-      // live contexts at ~16.
+      // Let go of the GPU now. Browsers only allow about 16 of these at once.
       renderer.forceContextLoss();
       renderer.dispose();
       el.remove();

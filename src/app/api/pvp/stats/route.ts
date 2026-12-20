@@ -1,15 +1,7 @@
-/**
- * GET /api/pvp/stats?period=daily|weekly|monthly|alltime&limit=20
- *
- * Returns the ranked PvP leaderboard.
- *
- * The roster is computed twice — `players` includes kills/deaths against AI,
- * `playersPvPOnly` counts only Player↔Player engagements. The client picks
- * which to render via a roster toggle.
- *
- * The CDN caches responses. A shared KV cache and refresh lock let different
- * roster limits reuse the same aggregation for each period.
- */
+// GET /api/pvp/stats?period=daily|weekly|monthly|alltime&limit=20
+//
+// Sends two lists: `players` counts AI kills, `playersPvPOnly` is players only.
+// The toggle on the page picks which one to show.
 
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -24,11 +16,9 @@ import type { LeaderboardPeriod, LongestShotRecord, PvPEvent } from '@/types/pvp
 
 const VALID_PERIODS: LeaderboardPeriod[] = ['daily', 'weekly', 'monthly', 'alltime'];
 
-// Rosters are cached at the maximum requestable size and sliced down per
-// request, so every `limit` shares one cache entry.
+// Cache the biggest list once and cut it down, instead of caching every limit.
 const MAX_LIMIT = 200;
 
-/** Shape stored in the leaderboard cache — the full response minus slicing. */
 interface LeaderboardPayload {
   generatedAt: number;
   eventCount: number;
@@ -48,35 +38,30 @@ function buildRoster(agg: ReturnType<typeof aggregate>) {
   return agg.players.slice(0, MAX_LIMIT).map((p, idx) => ({ ...p, playerId: publicPlayerId(p.playerId), rank: idx + 1 }));
 }
 
-/**
- * Load each server's events within the period and assemble the payload.
- * Only called on a cache miss.
- */
+/** The slow part. Only runs when there is nothing cached. */
 async function computeLeaderboard(
   period: LeaderboardPeriod,
   now: number,
 ): Promise<LeaderboardPayload> {
   const cutoff = periodCutoff(period, now);
 
-  // Pull events for every known server in parallel.
   const perServer = await Promise.all(
     pvpServerIds.map((id) => getEvents(id, cutoff)),
   );
   const allEvents: PvPEvent[] = perServer.flat();
 
-  // Roster A: all kills (Player↔Player and Player↔AI).
+  // Everything, AI included.
   const agg = aggregate(allEvents, period, now);
   const ranked = buildRoster(agg);
 
-  // Roster B: Player↔Player only. Strip AI-involved kills, keep
-  // connect/disconnect events so playtime stays accurate.
+  // Players only. Keep the connects though, playtime needs them.
   const pvpOnlyEvents = allEvents.filter(
     (e) => e.kind !== 'kill' || (!e.killerIsAI && !e.victimIsAI),
   );
   const aggPvPOnly = aggregate(pvpOnlyEvents, period, now);
   const rankedPvPOnly = buildRoster(aggPvPOnly);
 
-  // Top marksmen by longestShot (separate ranking from kill leaderboard).
+  // Longest shots, ranked separately from kills.
   const topMarksmen = [...agg.players]
     .filter((p) => p.longestShot > 0)
     .sort((a, b) => b.longestShot - a.longestShot)
@@ -91,8 +76,7 @@ async function computeLeaderboard(
       ts: p.longestShotTs ?? p.lastSeenTs,
     }));
 
-  // Most recent kills (newest first) — drives the live kill-feed panel.
-  // Includes Player↔AI engagements (AI-vs-AI is filtered upstream by the parser).
+  // Latest kills first, for the live feed.
   const recentKills = allEvents
     .filter((e) => e.kind === 'kill' && (e.killerName || e.killerIsAI) && (e.victimName || e.victimIsAI))
     .sort((a, b) => b.ts - a.ts)
@@ -144,14 +128,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     ? Math.min(Math.max(limitParam, 1), MAX_LIMIT)
     : 50;
 
-  // Only the normalized period identifies a roster. Slice limits after lookup.
+  // The limit doesn't change what gets cached, only how much we send back.
   let cacheHit = true;
   const payload = await cachedLeaderboard(period, () => {
     cacheHit = false;
     return computeLeaderboard(period, Date.now());
   });
 
-  // Rosters are cached at MAX_LIMIT; narrow to what this request asked for.
   const body = {
     period,
     ...payload,
@@ -161,8 +144,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   return NextResponse.json(body, {
     headers: {
-      // Most reads should be served by the CDN without invoking a function.
-      // stale-while-revalidate keeps the page instant while a refresh runs.
+      // Let Vercel answer most of these. People get the last copy right away while
+      // a new one loads behind it.
       'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
       'x-leaderboard-cache': cacheHit ? 'hit' : 'miss',
       'x-leaderboard-age': String(Math.max(0, Date.now() - payload.generatedAt)),

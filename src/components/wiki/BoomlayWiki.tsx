@@ -41,8 +41,8 @@ type BoomEntry = {
   notes: string;
 };
 
-// All crafting data below is sourced from BoomLay's own pinned "Crafting" guide and the
-// mod's Steam Workshop description. See the Sources & Citations section at the bottom.
+// All of this comes from BoomLay's own crafting guide and the mod's Workshop page.
+// Links are at the bottom of the page.
 const entries: BoomEntry[] = [
   {
     name: 'Wooden Pallet',

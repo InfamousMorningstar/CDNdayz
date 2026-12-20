@@ -16,15 +16,14 @@ type NewsItem = {
 
 
 async function readNews() {
-    // Use Vercel KV in production
     if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-        // Let a failed read throw. Serving the bundled file instead would show
-        // old data, and the editor could then save it over the real data.
+        // If this fails, let it fail. Falling back to the bundled file would show old
+        // news, and then someone could save that over the real list.
         const { kv } = await import('@vercel/kv');
         return (await kv.get(NEWS_KEY)) || [];
     }
 
-    // Fallback to local file system (development)
+    // No database locally, so use the file
     try {
         const content = await fs.readFile(NEWS_FILE, 'utf-8');
         return JSON.parse(content);
@@ -35,7 +34,6 @@ async function readNews() {
 }
 
 async function writeNews(data: NewsItem[]) {
-    // Use Vercel KV in production
     if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
         try {
             const { kv } = await import('@vercel/kv');
@@ -47,7 +45,7 @@ async function writeNews(data: NewsItem[]) {
         }
     }
 
-    // Fallback to local file system (development)
+    // No database locally, so use the file
     try {
         await fs.writeFile(NEWS_FILE, JSON.stringify(data, null, 2));
         return true;
@@ -82,8 +80,8 @@ function normalizeNewsItems(items: unknown[]): NewsItem[] {
 
 export async function GET(request: Request) {
     try {
-        // Vercel's CDN ignores no-store on the request, so the admin editor adds
-        // ?fresh=... to skip the cached copy. Visitors see a save within two minutes.
+        // Vercel ignores no-store from the browser, so the admin page adds ?fresh= to
+        // skip the cache. Visitors see a save within 2 minutes.
         const fresh = new URL(request.url).searchParams.has('fresh');
         const news = await readNews();
         return NextResponse.json(news, {
@@ -100,7 +98,6 @@ export async function GET(request: Request) {
 
 export async function PUT(request: NextRequest) {
     try {
-        // Verify admin session
         if (!await verifyAdminSession(request)) {
             return NextResponse.json(
                 { error: 'Unauthorized' },
@@ -110,7 +107,6 @@ export async function PUT(request: NextRequest) {
 
         const newsData = await request.json().catch(() => null);
 
-        // Validate news data is an array
         if (!Array.isArray(newsData)) {
             return NextResponse.json(
                 { error: 'News data must be an array' },

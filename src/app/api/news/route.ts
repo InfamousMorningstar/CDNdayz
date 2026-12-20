@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getOfficialDayZNews } from '@/lib/dayz-news';
 
-// Cache duration for the API route
 export const revalidate = 900; // 15 minutes
 
 export async function GET() {

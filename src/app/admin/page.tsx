@@ -19,7 +19,7 @@ export default function AdminPage() {
   }, []);
 
   async function logout() {
-    // Only the server can clear the cookie, so don't claim success if it failed.
+    // Only the server can clear the cookie, so don't say signed out if it failed.
     const response = await fetch('/api/admin/auth', { method: 'DELETE' }).catch(() => null);
     setSignOutFailed(!response?.ok);
     if (!response?.ok) return;

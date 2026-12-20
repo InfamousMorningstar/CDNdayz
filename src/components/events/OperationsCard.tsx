@@ -24,8 +24,7 @@ const GENERAL_NOTES = [
   ['Operator notes', ['Watch for updated insertion details and maintain comms discipline until release.']],
 ] as const;
 
-// Ticks on its own so only the four digits re-render every second, not the
-// whole events page.
+// Own timer, so only the countdown updates every second and not the whole page.
 function Countdown({ startMs }: { startMs: number }) {
   const [nowMs, setNowMs] = useState<number | null>(null);
   usePolling(() => setNowMs(Date.now()), 1000);

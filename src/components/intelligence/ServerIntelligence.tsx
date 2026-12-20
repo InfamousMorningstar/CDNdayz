@@ -24,8 +24,8 @@ type Report = {
 
 const ranges = { '6h': '6 hours', '1d': '24 hours', '7d': '7 days', '30d': '30 days', '90d': '90 days', '6m': '6 months', '1y': 'year' };
 const hour = (h: number) => String(h).padStart(2, '0') + ':00';
-// Log-fed readings (adm) arrive every few minutes; the GitHub-cron query
-// collector is often 10-30 minutes late, so give it a wider window.
+// Log readings come in every few minutes. The GitHub job can be 10-30 minutes late,
+// so cut it more slack.
 const fresh = (latest: { ts: number; source?: string }, now: number) =>
   now - latest.ts <= (latest.source === 'adm' ? 12 : 45) * 60_000;
 

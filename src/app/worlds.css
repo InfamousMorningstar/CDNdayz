@@ -1,7 +1,7 @@
 .terrain-showcase { padding: 0 0 clamp(55px, 7vw, 95px); }
 .terrain-actions { display: flex; align-items: center; gap: 12px; }
-/* Full width, with both edges fading into the page. Clip, not hidden, so
-   focusing a tile cannot scroll the strip out of step with its animation. */
+/* Fades out on both sides. clip, not hidden, or tabbing to a map scrolls the
+   strip and breaks the loop. */
 .terrain-rail {
   max-width: 2400px;
   margin-inline: auto;
@@ -12,13 +12,13 @@
 }
 .terrain-track { display: flex; width: max-content; will-change: transform; }
 .terrain-track ul { display: flex; }
-/* The gap belongs to each tile, so the two sets are exactly equal. */
+/* Gap is inside each tile so both sets are the same width and the loop lines up. */
 .terrain-track li { width: clamp(262px, 29vw, 440px); padding-right: 12px; }
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .terrain-rail { transition: opacity 700ms var(--ease-out), translate 700ms var(--ease-out); }
   .terrain-rail:not([data-seen]) { opacity: 0; translate: 0 16px; }
 }
-/* Reduced motion: one still row to swipe or scroll. */
+/* Reduced motion: doesn't move, you scroll it yourself. */
 @media (prefers-reduced-motion: reduce) {
   .terrain-rail { overflow-x: auto; touch-action: auto; scroll-snap-type: x proximity; scroll-padding-inline: 9%; }
   .terrain-track { padding-inline: 9%; }

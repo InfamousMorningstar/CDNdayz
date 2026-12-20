@@ -1,9 +1,7 @@
-// Types for the Server Intelligence feature
-
 export interface PopulationSnapshot {
   serverId: string;
   serverName: string;
-  /** Unix timestamp in milliseconds */
+  /** ms */
   timestamp: number;
   playerCount: number;
   maxPlayers: number;
@@ -51,7 +49,7 @@ export interface ServerAnalytics {
   dataPointCount: number;
   forecast: { hourOffset: number; label: string; predictedPlayers: number }[];
   heatmapData: {
-    /** UTC, starting Sunday at midnight. */
+    /** UTC, starts Sunday midnight. */
     cells: { day: number; hour: number; avgPlayers: number | null }[];
     hasEnoughData: boolean;
   };

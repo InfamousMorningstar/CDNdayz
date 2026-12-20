@@ -1,12 +1,5 @@
-// src/lib/pvp-store.ts
-//
-// Stores PvP events (kills + connect/disconnect) in Vercel KV.
-// Falls back to in-memory storage for local dev — same pattern as
-// population-store.ts.
-//
-// Events are partitioned by serverId and capped per server.
-// Aggregation (kills, K/D, headshots, playtime) is computed on demand
-// in src/lib/pvp-aggregate.ts.
+// Saves kills and connects in Redis, or in memory if you run it locally.
+// The leaderboard maths is in pvp-aggregate.ts.
 
 import type { VercelKV } from '@vercel/kv';
 import { getKV } from '@/lib/kv';
@@ -14,7 +7,7 @@ import { parsePvPEvent, type PvPEvent } from '@/types/pvp';
 import { servers } from '@/lib/servers';
 export { getStoreInfo } from '@/lib/kv';
 
-// Retired IDs keep their stored history and can still drain queued parser events.
+// Old server IDs. Keep them so their history still works.
 export const pvpServerIds = [
   ...servers.map((server) => server.id),
   'banov-scifi',
@@ -27,8 +20,8 @@ const KV_KEY_PREFIX = 'cdn:pvp:events:';
 const MAX_EVENTS_PER_SERVER = 25_000;
 const memoryStore = new Map<string, PvPEvent[]>();
 
-// Index by time, but use the ID as member so retries with a changed body
-// cannot replace an event. Evict the corresponding hash entries atomically.
+// Sorted by time, but the ID is the key, so sending the same event twice can't
+// change it. When it fills up, the oldest go and their data goes with them.
 const SAVE_EVENTS = `
 local index, bodies = KEYS[1], KEYS[2]
 local accepted = 0
@@ -49,13 +42,12 @@ return accepted
 `;
 
 function appendEvents(kv: VercelKV, keys: string[], events: PvPEvent[]) {
-  // Prefix IDs to keep the KV client's JSON decoding from coercing numeric IDs.
+  // The KV client turns IDs that look like numbers into numbers. The prefix stops that.
   const args = events.flatMap(e => ['id:' + e.id, e.ts, JSON.stringify(e)]);
   return kv.eval<(number | string)[], number>(SAVE_EVENTS, keys, [MAX_EVENTS_PER_SERVER, ...args]);
 }
 
-// A pending marker lets a later request resume an interrupted import even
-// when the first chunk has already created the index. Replays use ZADD NX.
+// Marks an import as not finished, so if it dies halfway the next request picks it up.
 const NEEDS_MIGRATION = `
 local state = redis.call('GET', KEYS[2])
 if state == 'ready' then return 0 end
@@ -102,7 +94,7 @@ export async function ingestEvents(serverId: string, incoming: PvPEvent[]): Prom
   if (kv) {
     accepted = await appendEvents(kv, await eventKeys(kv, serverId), events);
   } else {
-    // No await between the local read and write.
+    // No await in between, so nothing can sneak in.
     const all = memoryStore.get(serverId) ?? [];
     const ids = new Set(all.map(e => e.id));
     for (const event of events) {
@@ -117,7 +109,7 @@ export async function ingestEvents(serverId: string, incoming: PvPEvent[]): Prom
   return { accepted, duplicates: events.length - accepted, rejected };
 }
 
-/** Only fetch bodies in the requested leaderboard period. */
+/** Only loads the period you asked for. */
 export async function getEvents(serverId: string, sinceTs = 0): Promise<PvPEvent[]> {
   const kv = await getKV();
   if (!kv) return (memoryStore.get(serverId) ?? []).filter(e => e.ts >= sinceTs);
@@ -135,12 +127,10 @@ export async function getEvents(serverId: string, sinceTs = 0): Promise<PvPEvent
   return events;
 }
 
-// ── Computed leaderboard cache ─────────────────────────────────────────────
-//
-// Older cached rosters can contain game IDs. Version both payloads and leases.
+// The saved leaderboard. v2 because the old ones could have game IDs in them.
 const LEADERBOARD_KEY_PREFIX = 'cdn:pvp:leaderboard:v2:';
 
-/** Freshness window. A reader waiting on a refresh can use older data. */
+/** How long a saved one is good for. If it's already being updated, use the old one. */
 const LEADERBOARD_TTL_MS = 60 * 1000;
 
 interface CachedLeaderboard<T> {
@@ -156,7 +146,7 @@ function leaderboardKey(period: string): string {
 
 const refreshing = new Map<string, Promise<unknown>>();
 
-/** Coalesce local misses and let only one instance refresh each period. */
+/** Only one refresh at a time for each period. */
 export async function cachedLeaderboard<T>(period: string, compute: () => Promise<T>): Promise<T> {
   const cached = await getCachedLeaderboard<T>(period);
   if (cached) return cached;
@@ -167,8 +157,7 @@ export async function cachedLeaderboard<T>(period: string, compute: () => Promis
     const kv = await getKV();
     if (kv) {
       const lock = leaderboardKey(period) + ':refresh';
-      // The lease expires well before the next 60s refresh. On a cold start,
-      // wait for the owner to publish or reclaim its lease if it crashed.
+      // The lock runs out by itself, so if whoever had it crashed the next one takes over.
       let delay = 100;
       while (!await kv.set(lock, '1', { nx: true, ex: 15 })) {
         const stale = await getCachedLeaderboard<T>(period, 5 * 60_000);
@@ -188,10 +177,7 @@ export async function cachedLeaderboard<T>(period: string, compute: () => Promis
   return work;
 }
 
-/**
- * Read a previously computed leaderboard. Returns null when absent or older
- * than `ttlMs`, signalling the caller to recompute.
- */
+/** The saved leaderboard, or null if there isn't one or it's too old. */
 async function getCachedLeaderboard<T>(
   period: string,
   ttlMs: number = LEADERBOARD_TTL_MS,
@@ -211,7 +197,6 @@ async function getCachedLeaderboard<T>(
   return entry.payload;
 }
 
-/** Store a freshly computed leaderboard for subsequent reads. */
 async function setCachedLeaderboard<T>(
   period: string,
   payload: T,
@@ -221,7 +206,7 @@ async function setCachedLeaderboard<T>(
 
   const kv = await getKV();
   if (kv) {
-    // Serve the fresh response even if the next refresh must wait for the lease.
+    // Show the new one now even if the next refresh has to wait.
     try {
       await kv.set(key, entry);
     } catch (err) {

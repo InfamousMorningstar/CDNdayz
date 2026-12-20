@@ -5,14 +5,13 @@ import { readCounts, combineHistory, STEP } from './population-engine';
 import type { PopulationSnapshot } from '@/types/intelligence';
 export { getStoreInfo as getPopulationStoreInfo } from '@/lib/kv';
 
-// Keep a week of five-minute readings and a year of hourly summaries.
+// Keep a week of 5 minute readings and a year of hourly ones.
 const MAX_SNAPSHOTS_PER_SERVER = 2_016;
 const MAX_HOURLY_AGG_PER_SERVER = 8_760; // 24 * 365
 
 const KV_KEY_PREFIX = 'cdn:pop:';
 
-// ── In-memory fallback ────────────────────────────────────────────────────
-// Used during local dev when KV env vars are absent.
+// No database locally, so just keep it in memory.
 const memoryStore = new Map<string, PopulationSnapshot[]>();
 const memoryHourlyStore = new Map<string, HourlyAggregate[]>();
 const memoryCurrentHourStore = new Map<string, HourlyAggregate>();
@@ -33,18 +32,13 @@ function storeKey(serverId: string): string {
   return `${KV_KEY_PREFIX}${serverId}`;
 }
 
-/** Sealed (completed) hourly buckets. Only rewritten on hour rollover. */
+/** Finished hours. Only changes once an hour. */
 function hourlyStoreKey(serverId: string): string {
   return `${KV_KEY_PREFIX}${serverId}:hourly`;
 }
 
-/**
- * The single in-progress hourly bucket.
- *
- * Kept apart from the sealed array because only this bucket changes between
- * snapshots. Writing it alone means the common path touches one small object
- * instead of re-serialising up to 8,760 of them twelve times an hour.
- */
+/** The hour we're in right now. Kept separate so each save is tiny instead of
+    rewriting a whole year of hours every 5 minutes. */
 function currentHourKey(serverId: string): string {
   return `${KV_KEY_PREFIX}${serverId}:hourly:current`;
 }
@@ -53,7 +47,6 @@ function getHourStart(timestamp: number): number {
   return Math.floor(timestamp / 3_600_000) * 3_600_000;
 }
 
-/** Start a fresh bucket seeded with one snapshot. */
 function newBucket(snapshot: PopulationSnapshot): HourlyAggregate {
   return {
     hourStart: getHourStart(snapshot.timestamp),
@@ -68,7 +61,6 @@ function newBucket(snapshot: PopulationSnapshot): HourlyAggregate {
   };
 }
 
-/** Fold a snapshot into an existing bucket, mutating it in place. */
 function foldIntoBucket(bucket: HourlyAggregate, snapshot: PopulationSnapshot): void {
   bucket.serverName = snapshot.serverName;
   bucket.sumPlayers += snapshot.playerCount;
@@ -79,13 +71,8 @@ function foldIntoBucket(bucket: HourlyAggregate, snapshot: PopulationSnapshot): 
   if (snapshot.status === 'offline') bucket.offlineCount += 1;
 }
 
-/**
- * Merge the sealed array with the in-progress bucket for reads.
- *
- * Guards against the bucket's hour already being present in the sealed array,
- * which can happen transiently around a rollover or when migrating from the
- * older single-key layout.
- */
+/** Finished hours plus the current one. The current hour can briefly be in both,
+    so make sure it only counts once. */
 function mergeHourly(
   sealed: HourlyAggregate[],
   current: HourlyAggregate | null,
@@ -118,8 +105,8 @@ function hourlyToSnapshots(hourly: HourlyAggregate[]): PopulationSnapshot[] {
   }));
 }
 
-// Commit the slot and its raw/hourly writes together. An overlapping collector
-// either skips this slot or re-reads if another slot won the race.
+// Save the reading and the hour together. If two runs overlap, one of them
+// skips or tries again.
 const SAVE_SNAPSHOT = `
 local last = tonumber(redis.call('GET', KEYS[1]) or '-1')
 if last >= tonumber(ARGV[1]) then return 0 end
@@ -129,7 +116,7 @@ if ARGV[5] then redis.call('SET', KEYS[4], ARGV[5]) end
 return 1
 `;
 
-/** Return false if this five-minute slot was already collected. */
+/** False if we already have this 5 minute slot. */
 export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolean> {
   const kv = await getKV();
   const rawKey = storeKey(snapshot.serverId);
@@ -140,9 +127,7 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolea
 
   if (kv) {
     try {
-      // Read the raw window and the in-progress bucket only. The sealed
-      // hourly array is deliberately NOT read here — it is needed just once
-      // an hour, on rollover.
+      // Don't load the finished hours here, we only need them when the hour changes.
       const slotKey = rawKey + ':last-slot';
       const [raw, current, last] = await kv.mget<[PopulationSnapshot[] | null, HourlyAggregate | null, number | null]>(
         rawKey, currentKey, slotKey,
@@ -157,13 +142,11 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolea
       const args: (number | string)[] = [slot, last ?? -1, JSON.stringify(trimmedRaw)];
 
       if (current && current.hourStart === hourStart) {
-        // Common path (11 of every 12 runs): fold into the open bucket and
-        // write that one small object.
+        // Same hour as last time, so just update the small one.
         foldIntoBucket(current, snapshot);
         args.push(JSON.stringify(current));
       } else {
-        // Rollover: seal the finished bucket into the historical array, then
-        // open a new one. This is the only path that touches the big array.
+        // New hour. Put the old one away and start fresh.
         const sealed = (await kv.get<HourlyAggregate[]>(hourlyKey)) ?? [];
         if (current && !sealed.some((b) => b.hourStart === current.hourStart)) {
           sealed.push(current);
@@ -183,7 +166,7 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolea
     }
   }
 
-  // In-memory fallback — mirrors the sealed/current split above.
+  // Same thing but in memory.
   const existingRaw = memoryStore.get(snapshot.serverId) ?? [];
   if (existingRaw.some(inSlot)) return false;
   existingRaw.push(snapshot);
@@ -205,10 +188,7 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolea
   return true;
 }
 
-/**
- * Retrieve all snapshots for a server recorded on or after `sinceTimestamp` (ms).
- * Results are sorted oldest-first.
- */
+/** Everything for a server since `sinceTimestamp` (ms), oldest first. */
 async function getLegacySnapshots(
   serverId: string,
   sinceTimestamp: number,
@@ -222,7 +202,7 @@ async function getLegacySnapshots(
       ])
     : [memoryStore.get(serverId), memoryHourlyStore.get(serverId), memoryCurrentHourStore.get(serverId)];
 
-  // An hourly summary includes its raw rows. Never count both.
+  // The hourly number already includes these, so don't count them twice.
   const rawSnapshots = [...(raw ?? [])].sort((a, b) => a.timestamp - b.timestamp);
   const oldestRawHour = getHourStart(rawSnapshots[0]?.timestamp ?? Infinity);
   const hourly = mergeHourly(sealed ?? [], current ?? null)
@@ -244,7 +224,7 @@ export async function getSnapshots(serverId: string, since: number): Promise<Pop
   if (!hasPopulationIngestKey()) return getLegacySnapshots(serverId, since);
 
   const now = Date.now();
-  // Manual queries and rollback snapshots can fill gaps even after cutover.
+  // Readings we took ourselves can still fill gaps in the log data.
   const [legacy, counts] = await Promise.all([
     getLegacySnapshots(serverId, since),
     readCounts(server, since, now),

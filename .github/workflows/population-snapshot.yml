@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Normalize common secret formatting mistakes (quotes/newlines/whitespace)
+          # Secrets get pasted with quotes or newlines in them, so clean that up
           SNAPSHOT_URL_CLEAN="$(printf '%s' "${SNAPSHOT_URL}" \
             | tr -d '\r\n' \
             | sed -e 's/^[[:space:]]*//' \
@@ -51,7 +51,7 @@ jobs:
             exit 1
           fi
 
-          # Never follow redirects. A timeout after sending could mean a write succeeded.
+          # Don't follow redirects. If it times out after sending, it might have saved anyway.
           for attempt in 1 2 3 4; do
             rc=0
             status_code=$(curl -q -s --globoff --proto '=https' \
@@ -68,7 +68,7 @@ jobs:
               fi
               exit 0
             fi
-            # DNS/connect failures or an explicit pre-write failure from our route.
+            # Never reached the site, or the site said nothing was saved, so it's safe to retry.
             if [[ $rc =~ ^(5|6|7)$ ]] || { [[ $rc == 0 && $status_code == 5?? ]] &&
               grep -Eiq '^x-snapshot-retryable:[[:space:]]*1[[:space:]]*$' headers.txt; }; then
               if [[ $attempt -lt 4 ]]; then sleep 5; continue; fi

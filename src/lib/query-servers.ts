@@ -1,18 +1,8 @@
-/**
- * query-servers.ts
- *
- * Shared server-query logic used by both:
- *   - /api/servers          (live status for the UI)
- *   - /api/population/snapshot  (cron snapshot collector)
- *
- * Extracted here so neither route duplicates GameDig logic and the snapshot
- * collector does NOT need to self-call /api/servers over HTTP.
- */
+// Asks the game servers how many people are on. The server list and the
+// player count job both use this.
 
 import { GameDig } from 'gamedig';
 import { getGameAddress, servers, type ServerConfig, type ServerStatus } from '@/lib/servers';
-
-// ── Helpers ────────────────────────────────────────────────────────────────
 
 const mapAliases: Record<string, string> = {
   chernarusplus: 'Chernarus',
@@ -31,7 +21,7 @@ function normalizeMapName(mapValue: string): string {
   return mapAliases[normalized] || mapValue;
 }
 
-// GameDig's `raw` fields vary by game and protocol, so treat them as unknown.
+// `raw` is different for every game, so don't trust what's in it.
 type QueryState = {
   name?: unknown;
   map?: unknown;
@@ -71,7 +61,7 @@ function count(value: unknown): number | null {
 function extractPlayers(result: unknown): number {
   const state = result as QueryState;
   const raw = state?.raw;
-  // GameDig can return a partial roster even when the total is known.
+  // Sometimes you get the total but not everyone's name.
   return count(state?.numplayers) ?? Math.max(
     Array.isArray(state?.players) ? state.players.length : 0,
     count(raw?.numplayers) ?? 0, count(raw?.players) ?? 0,
@@ -82,7 +72,7 @@ function extractPlayers(result: unknown): number {
 function extractMaxPlayers(result: unknown): number {
   const state = result as QueryState;
   const raw = state?.raw;
-  // Zero capacity means unknown.
+  // 0 slots means it didn't tell us.
   return count(state?.maxplayers) || Math.max(
     count(raw?.maxplayers) ?? 0, count(raw?.sv_maxclients) ?? 0, count(raw?.MaxPlayers) ?? 0,
   );
@@ -128,10 +118,6 @@ async function queryServer(server: ServerConfig): Promise<ServerStatus> {
   }
 }
 
-/**
- * Query all configured servers in parallel.
- * Safe to call from any route or background job.
- */
 export async function queryAllServers(): Promise<ServerStatus[]> {
   return Promise.all(servers.map(queryServer));
 }

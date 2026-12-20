@@ -1,4 +1,3 @@
-// src/app/api/servers/route.ts
 import { NextResponse } from 'next/server';
 import { ServerStatus } from '@/lib/servers';
 import { queryAllServers } from '@/lib/query-servers';
@@ -11,7 +10,6 @@ const CACHE_DURATION = 30 * 1000; // 30 seconds
 export async function GET() {
   const now = Date.now();
 
-  // Return cached data if valid
   if (cache && now - lastFetchTime < CACHE_DURATION) {
     return NextResponse.json(cache, {
       headers: {

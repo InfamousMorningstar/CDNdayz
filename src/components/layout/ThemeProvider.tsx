@@ -25,7 +25,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem('cdn-theme', next);
     } catch {
-      // Theme still changes when storage is unavailable.
+      // Storage is blocked. Theme still works, it just won't be remembered.
     }
   }
 

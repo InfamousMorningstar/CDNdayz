@@ -1,4 +1,4 @@
-// Run with Node 22.17+ using node --experimental-strip-types --test scripts/community.test.mjs
+// node --experimental-strip-types --test scripts/community.test.mjs (Node 22.17+)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';

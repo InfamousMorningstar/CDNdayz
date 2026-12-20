@@ -1,28 +1,24 @@
-# CDN DayZ PvP parser — example configuration.
-#
-# Copy this file to `config.yaml` (in the same folder as the .exe) and edit.
-# `config.yaml` is gitignored — it holds your ingest key.
+# Copy this to config.yaml, keep it next to the exe, and fill it in.
+# config.yaml has your keys in it so it never gets committed.
 
 website:
-  # Where to POST events. Production: https://www.cdndayz.com/api/pvp/ingest
-  # Keep the www: cdndayz.com redirects, and the parser refuses redirects so
-  # the key is never sent to another address.
+  # Where to send everything. Keep the www, cdndayz.com redirects and the
+  # parser won't follow redirects because that could leak the key.
   ingest_url: "https://www.cdndayz.com/api/pvp/ingest"
-  # This machine's own key. Must match PVP_INGEST_KEY_DAYZ_BOX or
-  # PVP_INGEST_KEY_FIVEM_BOX on the website, and only works for that
-  # machine's servers. Treat it like a password.
+  # This machine's PvP key, same one as PVP_INGEST_KEY_DAYZ_BOX or
+  # PVP_INGEST_KEY_FIVEM_BOX on the site. Only works for this machine's
+  # servers. Treat it like a password.
   ingest_key: "REPLACE_ME_WITH_THIS_MACHINES_PVP_KEY"
 
-  # Optional. A second, different key matching POPULATION_INGEST_KEY_DAYZ_BOX
-  # or POPULATION_INGEST_KEY_FIVEM_BOX. See POPULATION.md before enabling.
+  # Optional, for player counts. Different key, matches
+  # POPULATION_INGEST_KEY_DAYZ_BOX or _FIVEM_BOX. Read POPULATION.md first.
   population_key: ""
 
-  # Clock used in the .ADM logs, for PvP events and player counts:
-  # local = this machine's time (normal for DayZ), utc = logs are in UTC.
+  # What time the .ADM logs use. local = this PC (normal for DayZ), utc = UTC.
   adm_clock: local
 
-# Keep only entries for THIS machine. Change each path to its profiles directory.
-# Optional max_players must match serverDZ.cfg. Omit it when unknown.
+# Only keep the servers on THIS machine and fix the paths.
+# max_players is optional, has to match serverDZ.cfg.
 servers:
   # DayZ box
   - { id: chernarus-modded, name: ChernarusCDN, log_dir: 'C:\DayZServers\Chernarus\profiles' }
@@ -39,18 +35,16 @@ servers:
   - { id: nasdara-pve, name: NasdaraPve, log_dir: 'C:\DayZServers\NasdaraPve\profiles' }
   - { id: nasdara-pvp, name: NasdaraPvp, log_dir: 'C:\DayZServers\NasdaraPvp\profiles' }
 
-# The installed service may write only to C:\ProgramData\CDN-PvP-Parser, so keep
-# these three files there.
+# The service can only write to C:\ProgramData\CDN-PvP-Parser, so leave these there.
 agent:
-  # Seconds between log-scan passes. 5 is a good default.
+  # How often to check the logs, in seconds. 5 is fine.
   poll_interval_sec: 5
-  # Max events per HTTP POST. Server caps at 1000.
+  # Max events per upload. The site takes 1000 at most.
   batch_size: 200
-  # State file — remembers byte offsets per .ADM so we don't re-ship
-  # everything on restart. Default folder is fine for most installs.
+  # Remembers where it got to in each log so it doesn't send everything again.
   state_file: 'C:\ProgramData\CDN-PvP-Parser\state.json'
-  # Disk-backed retry queue. Used when the website is unreachable.
+  # Stuff waits here when the site is down.
   queue_file: 'C:\ProgramData\CDN-PvP-Parser\queue.jsonl'
-  # Rotating log file (5 MB × 5 generations).
+  # Log files, 5 of them at 5 MB each.
   log_file: 'C:\ProgramData\CDN-PvP-Parser\agent.log'
   request_timeout_sec: 15

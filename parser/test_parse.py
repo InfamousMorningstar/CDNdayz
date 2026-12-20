@@ -1,4 +1,4 @@
-"""Quick parse-only verification — no HTTP, just dumps what the parser extracts."""
+"""Reads a test log and prints what it found. Doesn't send anything."""
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -50,7 +50,7 @@ class ClockTest(unittest.TestCase):
             '00:00:22 | AI "C" (group=1 faction="F" pos=<2>) killed by Player "A" (id=a pos=<1>) with M4',
             '00:00:23 | Player "A" (id=a) has been disconnected',
         ]
-        # IDs emitted by v0.2.0 for these exact lines.
+        # What v0.2.0 made for these exact lines.
         ids = [
             '0b3bffcb4600947bfb0c9b3cc270a6a8dda5d69f',
             '30e92176a3a7b461725d1e1a997b5053341a710e',

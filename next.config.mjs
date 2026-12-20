@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const securityHeaders = [
-  // Nobody may frame the site (clickjacking on /admin in particular).
+  // Nobody gets to put the site in an iframe, mainly because of /admin.
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -13,8 +13,7 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
-  // Old alias URLs. Served from config so they are permanent (308) and never
-  // invoke a function.
+  // Old links people might still have saved.
   async redirects() {
     return [
       { source: '/faq', destination: '/rules', permanent: true },

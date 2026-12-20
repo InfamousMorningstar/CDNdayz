@@ -19,7 +19,7 @@ function count(value: unknown, max: number) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max;
 }
 
-// Do not accept raw player records, coordinates or any extra fields.
+// Counts only. Anything with player info or extra fields gets refused.
 export function parseCounts(input: unknown, now: number) {
   if (!Array.isArray(input) || input.length > 96) return null;
   const samples: CountSample[] = [];
@@ -35,9 +35,8 @@ export function parseCounts(input: unknown, now: number) {
   return { samples, accepted: samples.length, rejected: input.length - samples.length };
 }
 
-// Score = five-minute slot. Members are compact CSV with time in seconds.
-// One atomic write handles retries, late batches, hourly rollups and retention.
-// Touch at most twelve raw records per changed hour, never rewrite the history.
+// One entry per 5 minutes, saved as a short CSV. Does it all in one go so
+// retries and late data can't double up, and only touches the hours that changed.
 const SAVE_COUNTS = `
 local raw, hours = KEYS[1], KEYS[2]
 local changed = {}
@@ -132,7 +131,7 @@ export async function readCounts(server:Target, since:number, now:number): Promi
   ];
 }
 
-// Keep old history and fill gaps with scheduled queries during the transition.
+// Keep the old readings and fill gaps with them until every server has the parser.
 export function combineHistory(legacy: PopulationSnapshot[], counts: PopulationSnapshot[]) {
   const slots = new Map<number,PopulationSnapshot>();
   const hours = new Set(counts.map(s=>slot(s.timestamp,HOUR)));

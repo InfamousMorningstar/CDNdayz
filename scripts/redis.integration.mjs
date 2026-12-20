@@ -1,5 +1,5 @@
-// Opt in with: node --experimental-strip-types --test scripts/redis.integration.mjs
-// Requires an empty, disposable Redis behind a local Upstash REST adapter.
+// node --experimental-strip-types --test scripts/redis.integration.mjs
+// Needs an empty throwaway Redis behind a local Upstash adapter. Don't point it at the real one.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { registerHooks } from 'node:module';
@@ -37,14 +37,14 @@ registerHooks({
     if (specifier === 'next/server') return next('next/server.js', context);
     if (specifier === './population-engine') return next('./population-engine.ts', context);
     if (specifier === '@/lib/query-servers') {
-      // Never query live game servers. The cron route and persistence are real.
+      // Don't ping the real game servers. Everything else here is the real code.
       const source = `export const queryAllServers = async () => [
         { id: 'namalsk', name: 'Namalsk', status: 'online', players: 4, maxPlayers: 60 }
       ];`;
       return next('data:text/javascript,' + encodeURIComponent(source), context);
     }
     if (specifier.startsWith('@/')) {
-      // A second stats route instance must not share the in-process refresh Map.
+      // Acts like a second server, so it gets its own copy of the route.
       const suffix = specifier === '@/lib/pvp-store' && context.parentURL.endsWith('?peer') ? '?peer' : '';
       return next(new URL('../src/' + specifier.slice(2) + '.ts' + suffix, import.meta.url).href, context);
     }
@@ -55,9 +55,8 @@ registerHooks({
 const { kv } = await import('@vercel/kv');
 assert.equal(await kv.dbsize(), 0, 'Refusing to run unless Redis DBSIZE is 0');
 
-// Isolate even fixed keys (including per-server migration locks created by stats).
-// Prefix only Redis key arguments. EVAL scripts, ARGV, hash fields and replies
-// pass through unchanged. Never discover cleanup targets by scanning the DB.
+// Put a prefix on every key so tests never touch anything else. Only the keys
+// change, the rest goes through as is. Never clean up by scanning the DB.
 const namespace = 'integration:' + randomUUID() + ':';
 const writes = new Set();
 function scoped(command) {
@@ -74,8 +73,8 @@ function scoped(command) {
   return copy;
 }
 
-// Observe completed commands to coordinate races or interrupt a real import
-// between commits. The SDK sends both individual commands and auto-pipelines.
+// Watch finished commands so tests can race each other or cut an import off halfway.
+// The SDK sends single commands and batches, so handle both.
 let onReply;
 kv.use(async (request, send) => {
   const pipeline = Array.isArray(request.body[0]);
@@ -130,7 +129,7 @@ async function json(response) {
   return data;
 }
 
-// Drain all requests before cleanup, even when one request fails.
+// Let everything finish before cleaning up, even if one failed.
 async function concurrent(count, run) {
   const results = await Promise.allSettled(Array.from({ length: count }, (_, i) => run(i)));
   const failure = results.find(r => r.status === 'rejected');
@@ -151,7 +150,7 @@ async function checkSize(expected) {
 
 async function checkTTL(key, maximum) {
   const seconds = await kv.ttl(key);
-  // A few seconds of slack: Docker can step its clock back while tests run.
+  // Docker's clock can jump back a bit while this runs, so give it a few seconds.
   assert.ok(seconds > 0 && seconds <= maximum + 10, `${key} TTL was ${seconds}s`);
 }
 
@@ -250,8 +249,8 @@ test('an ingest arriving between migration chunks preserves both history and new
     if (command[0] !== 'eval') return;
     if (command[5] === lock && Number(reply) === -1) waiting.resolve('blocked');
     if (command[4] === bodies && !writer) {
-      // Hold the importer after chunk one until Redis has refused the writer's
-      // migration claim. The colliding ID is still in the unimported chunk.
+      // Pause the import after the first chunk until Redis has turned the other writer away.
+      // The clashing ID is in a chunk that hasn't been imported yet.
       writer = pvp([fresh, { ...rows[500], playerName: 'Changed' }]);
       assert.equal(await Promise.race([waiting.promise, writer]), 'blocked');
     }
@@ -259,7 +258,7 @@ test('an ingest arriving between migration chunks preserves both history and new
   try {
     await getEvents(serverId);
   } finally {
-    // Don't let a pending writer outlive cleanup if the importing reader fails.
+    // Don't leave a writer hanging if the import fails.
     result = await writer;
   }
   assert.deepEqual(result, totals(1, 1));
@@ -301,8 +300,8 @@ test('two leaderboard instances share one cold computation across roster limits'
   assert.equal(cached.cache, 'hit');
   assert.equal(cached.data.eventCount, 1);
 
-  // Advance the application clock past freshness while Redis still holds the
-  // original lease. A waiting reader can use stale data until the lease expires.
+  // Move our clock past the refresh time while Redis still holds the lock.
+  // Readers should get the old data until the lock runs out.
   clock += 61_000;
   const stale = await leaderboard(stats, 2);
   assert.equal(stale.cache, 'hit');
@@ -370,7 +369,7 @@ test('concurrent snapshot collectors commit one slot and seal each hour only onc
     sampleCount: 2, onlineCount: 2 }]);
   assert.deepEqual(await getSnapshots(serverId, now - hour), raw);
 
-  // Simulate the raw window advancing. The old bucket now replaces both slots.
+  // Pretend time moved on, so the old hour replaces both readings.
   await kv.set(rawSnapshots, raw.slice(-1));
   const history = await getSnapshots(serverId, now - hour);
   assert.deepEqual(history, [{ ...raw[0], timestamp: now - hour, hourly: true, samples: 2 }, raw[2]]);
@@ -418,7 +417,7 @@ test('late and out-of-order counts update only newer slots and rebuild the hourl
 
 test('counts have one-second precision: the same second is a repeat, the next second is newer', async t => {
   t.mock.method(Date, 'now', () => now);
-  // ADM logs and the parser only have whole seconds, so this is by design.
+  // Logs only have whole seconds, so this is expected.
   const at = now - step;
   assert.deepEqual(await report([sample(at + 100, 2)]), { accepted: 1, rejected: 0 });
   assert.deepEqual(await report([sample(at + 900, 8)]), { accepted: 0, rejected: 1 });

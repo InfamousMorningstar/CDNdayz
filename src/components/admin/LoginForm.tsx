@@ -32,7 +32,6 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
                 return;
             }
 
-            // Login successful
             setPassword('');
             onLogin();
         } catch {

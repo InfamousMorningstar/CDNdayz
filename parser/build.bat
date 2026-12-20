@@ -1,8 +1,5 @@
 @echo off
-REM Build cdn-pvp-parser.exe with PyInstaller.
-REM Run from the `parser` folder. Output: dist\cdn-pvp-parser.exe
-REM
-REM Requirements: Python 3.10+ on PATH.
+REM Builds dist\cdn-pvp-parser.exe. Run it from the parser folder, needs Python 3.10+.
 
 setlocal
 

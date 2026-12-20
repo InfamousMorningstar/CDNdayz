@@ -21,7 +21,7 @@ const SECONDS_PER_TILE = 10;
 const DURATION = terrains.length * SECONDS_PER_TILE * 1000;
 const wrap = (time: number) => ((time % DURATION) + DURATION) % DURATION;
 
-/** Two identical sets of tiles move left by exactly one set, then repeat. */
+/** The maps are on the page twice. Slide one full set over, then loop. */
 export function TerrainShowcase() {
   const rail = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export function TerrainShowcase() {
   const drag = useRef({ x: 0, lastX: 0, lastAt: 0, time: 0, speed: 0, moved: false });
   const [paused, setPaused] = useState(false);
 
-  /** Ease the speed up or down, so the strip never jerks to a halt. */
+  /** Speed up and slow down gently instead of just stopping. */
   function settle() {
     cancelAnimationFrame(frame.current);
     const animation = roll.current;
@@ -98,7 +98,7 @@ export function TerrainShowcase() {
     settle();
   }
 
-  /** Move by a distance in pixels. Positive follows a drag to the right. */
+  /** Move by this many pixels. Dragging right is positive. */
   function shift(from: number, pixels: number) {
     const animation = roll.current;
     const width = (track.current?.offsetWidth ?? 0) / 2;
@@ -132,7 +132,7 @@ export function TerrainShowcase() {
 
   function pointerEnd(event: PointerEvent) {
     if (!held.current.drag) return;
-    // Let a flick coast, then return to the normal roll.
+    // Let a flick glide for a bit, then go back to the normal speed.
     let speed = event.timeStamp - drag.current.lastAt < 80 ? drag.current.speed : 0;
     let last = performance.now();
     const coast = (now: number) => {

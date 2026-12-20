@@ -1,6 +1,6 @@
 export type MapId = 'hashima' | 'deerisle' | 'chernarus' | 'livonia' | 'sakhal' | 'namalsk' | 'bitterroot' | 'banov' | 'nasdara';
 
-/** Flag steps whose exact in-game location still needs confirmation. */
+/** For steps where we haven't confirmed the exact spot yet. */
 type Step = string | { text: string; verify?: boolean };
 
 export type Quest = {

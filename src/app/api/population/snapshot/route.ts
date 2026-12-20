@@ -1,20 +1,5 @@
-/**
- * GET /api/population/snapshot
- *
- * Records a snapshot for each server with a known status.
- * Calls GameDig directly (via shared query-servers lib) — no HTTP self-call needed.
- *
- * ── SCHEDULER ─────────────────────────────────────────────────────────────
- * Trigger this endpoint from an external scheduler (GitHub Actions workflow).
- *
- * To trigger manually:
- *   GET https://your-domain.com/api/population/snapshot
- *   Authorization: Bearer <CRON_SECRET>
- *
- * Environment variables:
- *   CRON_SECRET  — shared secret used by the scheduler and manual triggers.
- * ─────────────────────────────────────────────────────────────────────────
- */
+// Saves the player count for every server we can reach. A GitHub Action calls this.
+// To run it by hand: GET this URL with "Authorization: Bearer <CRON_SECRET>".
 
 import { NextRequest, NextResponse } from 'next/server';
 import { queryAllServers } from '@/lib/query-servers';
@@ -23,8 +8,6 @@ import { getPopulationStoreInfo, saveSnapshot } from '@/lib/population-store';
 import type { PopulationSnapshot } from '@/types/intelligence';
 
 async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
-  // ── Auth check ──────────────────────────────────────────────────────────
-  // Scheduler and manual calls must send Authorization: Bearer <CRON_SECRET>
   const secret = process.env.CRON_SECRET;
   if (!secret || !matchesSecret(req.headers.get('Authorization'), `Bearer ${secret}`)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -35,7 +18,6 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Population storage unavailable', storage: storeInfo }, { status: 503 });
   }
 
-  // ── Query all servers directly (no HTTP round-trip) ─────────────────────
   const timestamp = Date.now();
   let serverStatuses: Awaited<ReturnType<typeof queryAllServers>>;
   try {
@@ -47,7 +29,6 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
     });
   }
 
-  // ── Persist one snapshot per server ─────────────────────────────────────
   const results = await Promise.allSettled(
     serverStatuses.map(async (server) => {
       if (server.status === 'unknown') return null;
@@ -86,6 +67,6 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ timestamp, storage: storeInfo, results: summary });
 }
 
-// GET/POST both supported for scheduler and manual/external triggers.
+// Works with GET or POST so you can run it by hand.
 export const GET  = collectSnapshots;
 export const POST = collectSnapshots;

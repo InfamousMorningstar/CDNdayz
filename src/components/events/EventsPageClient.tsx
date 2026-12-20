@@ -15,8 +15,7 @@ export function EventsPageClient({ events }: { events: Event[] }) {
   useEffect(() => {
     const tick = () => setNowMs(Date.now());
     tick();
-    // Only needed to move events between upcoming/active/completed; the
-    // per-second countdown ticks inside OperationsCard.
+    // Just moves events between upcoming, live and done. The countdown has its own timer.
     const intervalId = window.setInterval(tick, 30_000);
     return () => window.clearInterval(intervalId);
   }, []);

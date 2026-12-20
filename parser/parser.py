@@ -1,17 +1,9 @@
 """
-CDN DayZ PvP log shipper.
+Reads the DayZ .ADM logs and sends kills, connects and player counts to the site.
 
-Single-file agent that tails one or more DayZ server profile directories,
-ships PvP events from .ADM logs, and optionally reports aggregate
-population readings through a separate queue and endpoint.
-
-Design goals:
-  - Single executable for Windows admins (PyInstaller).
-  - One YAML config — log paths, server ids, ingest url + key.
-  - Survives website outages: events queue to disk and replay on reconnect.
-  - Survives game-server restarts: detects new .ADM file rotation and
-    persists per-file byte offsets between runs.
-  - Idempotent: every event has a stable sha1 id; the server dedupes.
+One exe, one config.yaml. If the site is down everything waits on disk and gets
+sent later. If a server restarts it picks up the new log by itself. Sending the
+same thing twice is fine, the site skips duplicates.
 """
 
 from __future__ import annotations
@@ -35,27 +27,24 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from typing import Deque, Dict, List, Literal, Optional, Tuple
 
-# Third-party deps — listed in requirements.txt
+# from requirements.txt
 import requests
 import yaml
 
 VERSION = "v0.3.0"
 
-# ── Regexes for the .ADM log format ────────────────────────────────────────
-# Date header at the top of every .ADM file gives us the base date,
-# since individual log lines only carry HH:MM:SS.
+# The date is only in the file header, the log lines just have HH:MM:SS.
 RE_HEADER = re.compile(
     r"AdminLog started on (?P<y>\d{4})-(?P<mo>\d{2})-(?P<d>\d{2}) at (?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2})"
 )
 
-# Count header only. Never parse the names, IDs or coordinates below the header.
+# Only the player count. The lines under it have names, IDs and positions, leave those alone.
 RE_POPULATION = re.compile(
     r"^(\d{2}):(\d{2}):(\d{2}) \| (?:##### )?PlayerList log: (\d{1,4}) players?\s*$"
 )
 
-# Kill: victim is dead, killer is a Player.
-# Real DayZ variations: victim and/or killer may carry "(DEAD)" marker,
-# and melee kills come through as "with (MeleeFist)" with no distance.
+# Player killed a player. "(DEAD)" can show up on either side, and melee kills
+# say "with (MeleeFist)" with no distance.
 RE_KILL = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
     r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
@@ -64,8 +53,8 @@ RE_KILL = re.compile(
     r' with (?P<weapon>.+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
 )
 
-# Hit by a Player — used only to determine if a subsequent kill was a headshot.
-# Real DayZ logs have no space between ")" and "[HP:".
+# Player hit a player. Only used to work out headshots.
+# Real logs have no space between ")" and "[HP:".
 RE_HIT = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
     r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
@@ -73,8 +62,7 @@ RE_HIT = re.compile(
     r' into (?P<zone>\S+)'
 )
 
-# Player killed by AI — counts as a player death, attributed to an AI faction.
-# AI individual names are intentionally NOT shipped downstream; only faction.
+# AI killed a player. Counts as a death. We only send the faction, not the AI's name.
 RE_KILL_PLAYER_BY_AI = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
     r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
@@ -83,7 +71,7 @@ RE_KILL_PLAYER_BY_AI = re.compile(
     r' with (?P<weapon>.+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
 )
 
-# AI killed by Player — counts as a player kill, victim shown as AI faction only.
+# Player killed an AI. Counts as a kill, only the faction gets sent.
 RE_KILL_AI_BY_PLAYER = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
     r'AI "(?P<ainame>[^"]+)"(?:\s+\(DEAD\))? \(group=(?P<group>\d+) faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
@@ -91,7 +79,7 @@ RE_KILL_AI_BY_PLAYER = re.compile(
     r' with (?P<weapon>.+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
 )
 
-# Player hit by AI — used for headshot attribution on subsequent Player kill by AI.
+# AI hit a player, for headshots.
 RE_HIT_PLAYER_BY_AI = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
     r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
@@ -99,7 +87,7 @@ RE_HIT_PLAYER_BY_AI = re.compile(
     r' into (?P<zone>\S+)'
 )
 
-# AI hit by Player — used for headshot attribution on subsequent AI kill by Player.
+# Player hit an AI, for headshots.
 RE_HIT_AI_BY_PLAYER = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
     r'AI "(?P<ainame>[^"]+)"(?:\s+\(DEAD\))? \(group=(?P<group>\d+) faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
@@ -107,8 +95,7 @@ RE_HIT_AI_BY_PLAYER = re.compile(
     r' into (?P<zone>\S+)'
 )
 
-# Connect: only "is connected" (post-handshake), not "is connecting".
-# pos=<...> appears once the player has finished spawning in.
+# Only "is connected", not "is connecting". pos=<...> shows up once they spawn in.
 RE_CONNECT = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
     r'Player "(?P<name>[^"]+)" \(id=(?P<id>\S+)(?: pos=<[^>]*>)?\) is connected'
@@ -119,13 +106,10 @@ RE_DISCONNECT = re.compile(
     r'Player "(?P<name>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<id>\S+)(?: pos=<[^>]*>)?\) has been disconnected'
 )
 
-# How long after a hit we still consider it the "last hit" for headshot
-# attribution on a subsequent kill of the same victim.
+# How long a hit still counts as the one that killed them.
 HEADSHOT_WINDOW_SEC = 30
 POPULATION_MAX_AGE_MS = 7 * 86400000
 
-
-# ── Data ───────────────────────────────────────────────────────────────────
 
 @dataclass
 class ServerCfg:
@@ -169,7 +153,7 @@ class FileState:
     path: str
     offset: int = 0
     base_date: Optional[str] = None  # "YYYY-MM-DD"
-    last_time: Optional[str] = None  # "HH:MM:SS" — to detect midnight rollover
+    last_time: Optional[str] = None  # "HH:MM:SS", to spot midnight
     last_census: Optional[int] = None
     joins: int = 0
     leaves: int = 0
@@ -177,7 +161,7 @@ class FileState:
 
 @dataclass
 class ParserState:
-    """Persisted between runs. Keyed by absolute file path."""
+    """Where we got to in each log file. Saved between runs."""
     files: Dict[str, FileState] = field(default_factory=dict)
 
 
@@ -186,8 +170,6 @@ def event_id(server_id: str, ts_ms: int, kind: str,
     raw = f"{server_id}|{ts_ms}|{kind}|{a}|{b}|{c}"
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
-
-# ── Config loading ─────────────────────────────────────────────────────────
 
 def load_config(path: Path) -> Config:
     with path.open("r", encoding="utf-8") as f:
@@ -251,8 +233,6 @@ def load_config(path: Path) -> Config:
     return Config(website=website, servers=servers, agent=agent)
 
 
-# ── Parser state persistence ───────────────────────────────────────────────
-
 def load_state(path: Path) -> ParserState:
     if not path.exists():
         return ParserState()
@@ -272,10 +252,8 @@ def save_state(path: Path, state: ParserState) -> None:
     tmp.replace(path)
 
 
-# ── ADM parser ─────────────────────────────────────────────────────────────
-
 def adm_timestamp(raw_ms: int, clock: str) -> int:
-    """Interpret the ADM wall time using the host's offset on the logged date."""
+    """Log time to real time. Uses that day's offset, so daylight saving doesn't break it."""
     if clock == "utc":
         return raw_ms
     wall = datetime.fromtimestamp(raw_ms / 1000, timezone.utc).replace(tzinfo=None)
@@ -283,24 +261,21 @@ def adm_timestamp(raw_ms: int, clock: str) -> int:
 
 
 class AdmParser:
-    """
-    Parses one .ADM file incrementally. Tracks base date from the file
-    header and handles midnight rollovers within a file.
-    """
+    """Reads one .ADM file bit by bit and keeps track of the date, even past midnight."""
 
     def __init__(self, server: ServerCfg, file_state: FileState):
         self.server = server
         self.state = file_state
-        # Scan (time, killer, victim, zone) newest first for headshot attribution.
+        # Recent hits, newest first, to work out headshots.
         self._recent_hits: Deque[Tuple[int, str, str, str]] = deque(maxlen=500)
 
     def _parse_time(self, h: str, mi: str, s: str) -> Optional[int]:
-        # Keep wall time as UTC for v0.2 event IDs and the hit window.
+        # Treat log time as UTC here. v0.2 did, and changing it would change every event ID.
         if not self.state.base_date:
             return None
         try:
             y, mo, d = self.state.base_date.split("-")
-            # Handle midnight rollover within the file.
+            # Went past midnight.
             if self.state.last_time and int(self.state.last_time[:2]) - int(h) > 12:
                 base = datetime(int(y), int(mo), int(d), tzinfo=timezone.utc) + timedelta(days=1)
                 self.state.base_date = base.strftime("%Y-%m-%d")
@@ -323,15 +298,13 @@ class AdmParser:
 
     @staticmethod
     def _ai_id(faction: str) -> str:
-        # Public-facing synthetic id for an AI side — by faction only.
-        # AI individual names are intentionally not exposed.
+        # The ID we send for an AI, just the faction.
         return f"ai:{faction}"
 
     @staticmethod
     def _ai_hit_key(faction: str, group: str, ainame: str) -> str:
-        # Parser-internal key for headshot attribution; never shipped.
-        # More specific than the public id so headshot attribution stays
-        # per-AI rather than blurring across a whole faction.
+        # Only used in here to match hits to kills. Has the AI's name in it so two AI
+        # from the same faction don't get mixed up.
         return f"ai:{faction}:{group}:{ainame}"
 
     def population_sample(self, line: str, clock: str) -> Optional[dict]:
@@ -434,9 +407,8 @@ class AdmParser:
             ai_hit_key = self._ai_hit_key(m["faction"], m["group"], m["ainame"])
             ai_public_id = self._ai_id(m["faction"])
             headshot = self._check_headshot(ai_hit_key, m["vid"], ts)
-            # Include a private marker in the event id hash so two same-second
-            # AI kills from the same faction stay unique without leaking the
-            # AI name into the public event payload.
+            # Two AI from one faction can die in the same second, so mix in something
+            # private to keep the event IDs different. The name itself never gets sent.
             return {
                 "id": event_id(self.server.id, ts, "kill",
                                ai_hit_key, m["vid"], m["weapon"]),
@@ -516,12 +488,10 @@ class AdmParser:
         return None
 
 
-# ── File watcher ───────────────────────────────────────────────────────────
-
 def discover_adm_files(server: ServerCfg) -> Optional[List[Path]]:
     log_dir = Path(server.log_dir)
     try:
-        # Path.glob silently skips directories it cannot read.
+        # Path.glob skips folders it can't read and says nothing.
         entries = list(log_dir.iterdir())
     except (FileNotFoundError, NotADirectoryError):
         logging.warning("[%s] log_dir does not exist: %s", server.id, log_dir)
@@ -536,14 +506,14 @@ def discover_adm_files(server: ServerCfg) -> Optional[List[Path]]:
         try:
             files.append((path.stat().st_mtime, path))
         except FileNotFoundError:
-            continue  # Rotated during discovery.
+            continue  # Log got swapped while we were looking.
         except PermissionError:
             logging.error("[%s] Permission denied reading log file: %s", server.id, path)
     return [path for _, path in sorted(files, key=lambda item: item[0])]
 
 
 def check_population_clock(server: ServerCfg, clock: str, files: List[Path]) -> None:
-    """Read only headers, without changing the agent's offsets or traffic counters."""
+    """Just a look at the headers. Doesn't mark anything as read."""
     for path in reversed(files):
         parser = AdmParser(server, FileState(path=str(path)))
         try:
@@ -569,21 +539,17 @@ def check_population_clock(server: ServerCfg, clock: str, files: List[Path]) -> 
 
 
 def read_new_lines(path: Path, offset: int) -> Tuple[List[str], int]:
-    """
-    Read lines from `path` starting at byte offset `offset`.
-    Returns (lines, new_offset). Handles file truncation.
-    """
+    """New lines since `offset`, and where to start next time."""
     try:
         size = path.stat().st_size
     except FileNotFoundError:
         return [], offset
     if size < offset:
-        # File was truncated or rotated in place — start over.
+        # File got smaller, so it was cleared or replaced. Start over.
         offset = 0
     if size == offset:
         return [], offset
-    # Track offsets in bytes even if a mod writes invalid UTF-8.
-    # DayZ writes UTF-8 but some mods can inject odd bytes.
+    # Count bytes, not characters. Some mods write broken UTF-8 into the logs.
     with path.open("rb") as f:
         f.seek(offset)
         chunk = f.read(size - offset)
@@ -592,10 +558,8 @@ def read_new_lines(path: Path, offset: int) -> Tuple[List[str], int]:
     return lines, offset + complete
 
 
-# ── Disk queue for offline buffering ───────────────────────────────────────
-
 class DiskQueue:
-    """One JSONL batch per line. Flush atomically replaces the pending batches."""
+    """Stuff waiting to be sent, one batch per line."""
 
     def __init__(self, path: Path):
         self.path = path
@@ -613,8 +577,6 @@ class DiskQueue:
         tmp.write_text("\n".join(remaining) + ("\n" if remaining else ""), encoding="utf-8")
         tmp.replace(self.path)
 
-
-# ── Shipper ────────────────────────────────────────────────────────────────
 
 class Shipper:
     def __init__(self, cfg: Config, queue: DiskQueue, population: bool = False):
@@ -662,7 +624,7 @@ class Shipper:
             return "retry"
         if not 200 <= r.status_code < 300:
             if 400 <= r.status_code < 500 and r.status_code not in (401, 403, 404, 408, 429):
-                # Permanent, such as an unknown server ID. Retrying would block every other server.
+                # Won't ever work, like a wrong server ID. Retrying would hold up every other server.
                 logging.error("[%s] ingest %s (dropping): %s", server_id, r.status_code, r.text[:200])
                 return "done"
             self._retry_after = self._retry_seconds(r.headers.get("Retry-After", ""))
@@ -675,7 +637,7 @@ class Shipper:
         except ValueError:
             payload = None
         accepted = payload.get("accepted") if isinstance(payload, dict) else None
-        # A replay can be all duplicates. JSON booleans are not counts.
+        # All duplicates is fine. Python counts True as a number though, so check for that.
         if type(accepted) is not int or not 0 <= accepted <= len(events):
             logging.error("Invalid acknowledgement from ingest endpoint")
             return "retry"
@@ -684,13 +646,12 @@ class Shipper:
         return "done"
 
     def ship(self, server_id: str, events: List[dict]) -> None:
-        # Always go through the queue so a transient failure between
-        # "post" and "ack" doesn't lose events.
+        # Always queue first so nothing gets lost if the upload dies halfway.
         self.queue.enqueue(server_id, events)
         self.flush()
 
     def flush(self) -> None:
-        """Keep the original queue intact until the whole pass can be replaced atomically."""
+        """Go through the queue, but don't touch the file until we're done with all of it."""
         if not self.queue.path.exists():
             return
         started = time.monotonic()
@@ -727,7 +688,7 @@ class Shipper:
                     stripped = json.dumps(batch, separators=(",", ":"))
             server_id = batch["serverId"]
             failures, retry_at = self._forbidden.get(server_id, (0, 0.0))
-            # Even if a slow post crosses the deadline, never pass a skipped batch.
+            # A slow upload can run past the retry time. Still don't jump ahead of a batch that's waiting.
             if not sent_ok or started < retry_at:
                 remaining.append(stripped)
                 continue
@@ -756,8 +717,6 @@ class Shipper:
         if expired or len(remaining) != len(lines):
             self.queue.rewrite(remaining)
 
-
-# ── Main loop ──────────────────────────────────────────────────────────────
 
 class Agent:
     def __init__(self, cfg: Config):
@@ -823,7 +782,7 @@ class Agent:
             parser.state.offset = new_offset
             self.state.files[str(path)] = parser.state
 
-            # Ship in chunks to keep batches under the server's MAX_BATCH (1000).
+            # The site takes 1000 max at once.
             while len(events) >= self.cfg.agent.batch_size:
                 chunk = events[: self.cfg.agent.batch_size]
                 events = events[self.cfg.agent.batch_size:]
@@ -843,7 +802,7 @@ class Agent:
             files = discover_adm_files(server)
             if files:
                 check_population_clock(server, self.cfg.website.adm_clock, files)
-        # Drain any leftover queue from a previous crash before tailing.
+        # Send anything left over from last time first.
         self.shipper.flush()
         while not self._stop:
             try:
@@ -864,8 +823,6 @@ class Agent:
         save_state(self.state_path, self.state)
         logging.info("agent stopped cleanly")
 
-
-# ── Logging setup ──────────────────────────────────────────────────────────
 
 def setup_logging(log_file: str, verbose: bool) -> None:
     level = logging.DEBUG if verbose else logging.INFO
@@ -889,10 +846,8 @@ def setup_logging(log_file: str, verbose: bool) -> None:
     root.addHandler(rotating)
 
 
-# ── CLI ────────────────────────────────────────────────────────────────────
-
 def default_config_path() -> Path:
-    """When frozen by PyInstaller, look next to the .exe; otherwise CWD."""
+    """Next to the exe, or the current folder if you run the .py."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent / "config.yaml"
     return Path("config.yaml")
@@ -939,7 +894,7 @@ def cmd_ping(cfg_path: Path) -> int:
                 print(f"{feed} [{server.id}] HTTP {status} = {messages.get(status, default)}")
                 if status != 200:
                     failures.add(4 if status == 401 else 5)
-    # Report all probes, prioritising a wrong key, then connectivity.
+    # Show every result. A wrong key matters most, then connection problems.
     return next((code for code in (4, 3, 5) if code in failures), 0)
 
 

@@ -52,8 +52,8 @@ export default function NewsEditor() {
 
     const fetchNews = async () => {
         try {
-            // ?fresh skips the CDN copy. Saving sends the whole list, so
-            // starting from an old one would erase newer announcements.
+            // ?fresh skips the cache. Saving sends the whole list, so starting from an
+            // old copy would wipe newer posts.
             const response = await fetch('/api/news-ticker?fresh=' + Date.now(), { cache: 'no-store' });
             if (!response.ok) throw new Error();
             const data = await response.json();
@@ -144,7 +144,7 @@ export default function NewsEditor() {
         return <div className="text-neutral-400">Loading...</div>;
     }
 
-    // Never offer a form that could save over data we could not read.
+    // If we couldn't load it, don't show the form. Saving would wipe the real data.
     if (loadFailed) {
         return <p role="alert">Could not load the current announcements. Reload the page to try again.</p>;
     }

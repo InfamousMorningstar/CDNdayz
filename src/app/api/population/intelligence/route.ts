@@ -30,7 +30,7 @@ async function report(range: TimeRange, now: number) {
         coverage: summary.coverage,
         latest: latestReading(history),
       },
-      // Build each chart, trend and forecast only when that server is selected.
+      // Only do the heavy stuff for the server you picked.
       details: () => details ??= {
         analytics: computeAnalytics(server.id, summary, now),
         activity: activitySummary(history, now),
@@ -42,7 +42,7 @@ async function report(range: TimeRange, now: number) {
   return { reports, compareRows, generatedAt: now };
 }
 
-// Switching servers within the same range can reuse the network-wide read.
+// Same range, different server: no need to read everything again.
 let recent: { range: TimeRange; until: number; data: ReturnType<typeof report> } | undefined;
 
 export async function GET(request: NextRequest) {

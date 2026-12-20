@@ -8,7 +8,7 @@ export type Piece = { kind: Kind; x: number; z: number; level: number; turn: num
 export type Plan = { system: System; parts: Piece[] };
 export const edge = (kind: Kind) => ['Wall', 'Door', 'Fence', 'Gate'].includes(kind);
 
-// Wooden structures only. BBP costs include frames and T1, with the plank option where applicable.
+// Wood only. BBP costs include the frame and T1, using planks where you can.
 export const recipes: Record<System, Partial<Record<Kind, Record<string, number>>>> = {
   Vanilla: {
     Fence: { Logs: 2, Planks: 18, Nails: 36 },
@@ -43,7 +43,7 @@ export function bill({ parts, system }: Plan) {
   return total;
 }
 
-// A shared edge has the same address from either neighbouring square.
+// Two squares share an edge, so it gets the same name from both sides.
 export function slot({ x, z, turn, level, kind }: Piece) {
   if (!edge(kind)) return [level, x, z, kind === 'Stairs' ? 'stair' : 'surface'].join(':');
   return [level, x + Number(turn === 1), z + Number(turn === 2), turn % 2].join(':');

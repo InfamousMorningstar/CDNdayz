@@ -1,12 +1,5 @@
-/**
- * GET /api/population/history/[serverId]?range=1d
- *
- * Returns raw snapshots for one server within the requested time window.
- * The intelligence endpoint computes analytics separately.
- *
- * Query params:
- *   range — one of: 6h | 1d | 7d | 30d | 90d | 6m | 1y   (default: 1d)
- */
+// GET /api/population/history/namalsk?range=1d
+// Raw readings for one server. Ranges: 6h, 1d, 7d, 30d, 90d, 6m, 1y.
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSnapshots } from '@/lib/population-store';

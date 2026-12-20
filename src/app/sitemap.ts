@@ -2,8 +2,7 @@ import type { MetadataRoute } from 'next';
 
 const BASE = 'https://www.cdndayz.com';
 
-// Public pages only. Alias routes (/faq, /map, /status, /wipes) redirect and
-// /admin is excluded.
+// Public pages only. /faq, /map, /status and /wipes just redirect, and /admin stays out.
 const routes: Array<[path: string, changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'], priority: number]> = [
   ['/', 'daily', 1],
   ['/servers', 'hourly', 0.9],

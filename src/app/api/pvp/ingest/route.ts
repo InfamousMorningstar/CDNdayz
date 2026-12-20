@@ -1,19 +1,6 @@
-/**
- * POST /api/pvp/ingest
- *
- * Receives a batch of PvP events from the parser-agent and persists them
- * to the KV store with dedupe.
- *
- * Auth: parser must send its machine or legacy PvP key in X-Ingest-Key.
- *
- * Request body:
- *   {
- *     "serverId": "nasdara-pvp",
- *     "events": [PvPEvent, ...]
- *   }
- *
- * Response: { accepted, duplicates, rejected, backend }
- */
+// The parser sends kills and connects here, with its key in X-Ingest-Key.
+// Body: { "serverId": "nasdara-pvp", "events": [...] }
+// Sends back { accepted, duplicates, rejected, backend }
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ingestEvents, getStoreInfo, pvpServerIds } from '@/lib/pvp-store';

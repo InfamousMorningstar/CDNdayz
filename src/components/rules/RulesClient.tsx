@@ -47,7 +47,7 @@ const chapters = {
 
 const chapterOrder: Tab[] = ['general', 'building', 'scifi'];
 
-// Which chapter a #hash belongs to: a chapter key itself or one of its section ids.
+// Find which chapter a #link is in.
 function chapterForHash(hash: string): Tab | null {
   const id = hash.slice(1);
   if (!id) return null;
@@ -167,8 +167,8 @@ export function RulesClient() {
   const [activeTab, setActiveTab] = useState<Tab>('general');
   const [faqQuery, setFaqQuery] = useState('');
 
-  // Only the active chapter is rendered, so links like /rules#pvp-rules need
-  // to open the right chapter first and then scroll once it has rendered.
+  // Only one chapter is on the page at a time, so a link like /rules#pvp-rules has to
+  // open its chapter first and then scroll.
   useEffect(() => {
     function openFromHash() {
       const tab = chapterForHash(location.hash);
@@ -708,7 +708,7 @@ export function RulesClient() {
                 </section>
               </div>
 
-              {/* All Weapon Tiers — compact pill layout */}
+              {/* All Weapon Tiers */}
               <section id="weapon-tiers" className="handbook-policy-section">
                 <div className="flex items-center gap-3 mb-4">
                   <p className="text-xs text-gray-500 dark:text-neutral-500 uppercase tracking-widest font-mono">Yrtsk Weapons by Tier</p>

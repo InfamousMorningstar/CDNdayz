@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { computeAnalytics, summarizePopulation } from '../src/lib/population-analytics.ts';
 
-// Unit tests must never reach a remote store.
+// Make sure tests never touch the real database.
 delete process.env.KV_REST_API_URL;
 delete process.env.KV_REST_API_TOKEN;
 delete process.env.PVP_INGEST_KEY_DAYZ_BOX;
@@ -177,7 +177,7 @@ test('query snapshots fill gaps on both sides of cutover and retries skip the sa
 
 test('small changes are not exaggerated by rounding the averages first', () => {
   const at = Date.UTC(2026, 0, 1);
-  // Averages of 1.475 and 1.525 round to 1 and 2, which once reported +100%.
+  // 1.475 and 1.525 round to 1 and 2, which used to show up as +100%.
   const rows = Array.from({ length: 80 }, (_, i) => ({ serverId: 'namalsk', serverName: 'Namalsk', status: 'online',
     timestamp: at + i * STEP, maxPlayers: 60, playerCount: i % 40 < (i < 40 ? 19 : 21) ? 2 : 1 }));
   const result = computeAnalytics('namalsk', summarizePopulation(rows, '1d'), at + 80 * STEP);

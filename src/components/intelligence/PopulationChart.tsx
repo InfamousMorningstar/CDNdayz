@@ -17,8 +17,7 @@ export function PopulationChart({ analytics, end }: { analytics: ServerAnalytics
   const rows = useMemo(() => {
     const width = minutes[timeRange] * 60_000;
     const days = TIME_RANGE_OPTIONS.find(item => item.value === timeRange)!.days;
-    // Buckets of 6 hours or more start at local midnight so a bar labelled
-    // "Dec 17" covers Dec 17 in the viewer's time zone, matching the labels.
+    // Start the bigger bars at your local midnight, so "Dec 17" is really Dec 17 for you.
     let start = Math.floor((end - days * 86_400_000) / width) * width;
     if (width >= 6 * 3_600_000) {
       const midnight = new Date(end - days * 86_400_000);

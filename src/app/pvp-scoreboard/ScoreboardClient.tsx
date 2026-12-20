@@ -76,11 +76,10 @@ export function ScoreboardClient() {
     let busy = false;
 
     async function loadStats() {
-      // A slow response must not land after a newer one.
+      // Don't let a slow old response replace a newer one.
       if (busy) return;
       busy = true;
       try {
-        // Use the API's shared cache for leaderboard snapshots.
         const res = await fetch('/api/pvp/stats?period=' + period + '&limit=50', { signal: controller.signal });
         if (!res.ok) throw new Error('status ' + res.status);
         const data: StatsResponse = await res.json();
@@ -106,7 +105,7 @@ export function ScoreboardClient() {
     };
   }, [period, retry]);
 
-  // A failed refresh keeps the last good standings, whose time is shown.
+  // If a refresh fails, keep showing the last good one with its time.
   const data = response?.period === period ? response : null;
   const refreshFailed = failedPeriod === period;
   const hasError = !data && refreshFailed;

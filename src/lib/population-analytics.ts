@@ -7,7 +7,7 @@ const MIN_RELIABLE_HOUR_BUCKETS = 3;
 
 type Bucket = { total: number; count: number };
 
-// Hourly summaries represent a variable number of five-minute observations.
+// An hour can have any number of 5 minute readings in it.
 function add(bucket: Bucket, row: PopulationSnapshot) {
   const weight = row.samples ?? 1;
   bucket.total += row.playerCount * weight;
@@ -48,7 +48,7 @@ function calcTrend(online: PopulationSnapshot[]): {
   const second = { total: 0, count: 0 };
   for (const row of online) add(row.timestamp < middle ? first : second, row);
   if (!first.count || !second.count) return { direction: 'insufficient', percent: 0 };
-  // Compare exact averages. Rounding 1.49 and 1.52 first would report +100%.
+  // Don't round before comparing. 1.49 vs 1.52 would come out as +100%.
   const firstAvg = first.total / first.count;
   const secondAvg = second.total / second.count;
 

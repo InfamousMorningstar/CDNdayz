@@ -20,7 +20,7 @@ interface DayzsaResponse {
   error?: string;
 }
 
-// In-memory cache to avoid hammering upstream endpoint.
+// Keep a copy so we don't hammer the launcher API.
 let cache:
   | Array<{
       id: string;

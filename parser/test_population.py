@@ -1,4 +1,4 @@
-"""Synthetic ADM input only. Never contacts a DayZ server or the website."""
+"""All made up logs. Never talks to a server or the site."""
 import io
 import json
 import tempfile

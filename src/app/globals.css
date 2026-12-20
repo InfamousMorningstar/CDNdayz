@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* ── Light mode (default) ── */
+  /* Light mode */
   --background: #f5f3ee;
   --foreground: #0f0f0f;
 
@@ -14,14 +14,14 @@
 }
 
 .dark {
-  /* ── Dark mode ── */
+  /* Dark mode */
   --background: #0a0a0a;
   --foreground: #ededed;
 }
 
 @layer base {
   html {
-    /* Fluid type scale — Apple uses optical sizing */
+    /* Text gets bigger with the screen */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -30,7 +30,7 @@
 
   body {
     @apply bg-background text-foreground antialiased min-h-screen selection:bg-red-500/30 selection:text-red-200 relative font-sans;
-    /* clip (not hidden) so position: sticky sidebars keep working */
+    /* clip, not hidden, or the sticky sidebars stop sticking */
     overflow-x: clip;
   }
 
@@ -43,7 +43,7 @@
     @apply font-heading;
   }
 
-  /* Apple-style focus ring — offset, crisp */
+  /* Focus ring for keyboard users */
   :where(a, button, [role="button"], summary, input, select, textarea):focus-visible {
     outline: 2px solid rgba(239, 68, 68, 0.9);
     outline-offset: 3px;

@@ -17,15 +17,14 @@ export type WipeDates = {
 
 
 async function readWipeDates() {
-    // Use Vercel KV in production
     if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-        // Let a failed read throw. Serving the bundled file instead would show
-        // old data, and the editor could then save it over the real data.
+        // If this fails, let it fail. Falling back to the bundled file would show old
+        // dates, and then someone could save that over the real ones.
         const { kv } = await import('@vercel/kv');
         return (await kv.get(WIPE_DATES_KEY)) || getDefaultWipeDates();
     }
 
-    // Fallback to local file system (development)
+    // No database locally, so use the file
     try {
         const content = await fs.readFile(WIPE_DATES_FILE, 'utf-8');
         return JSON.parse(content);
@@ -36,7 +35,6 @@ async function readWipeDates() {
 }
 
 async function writeWipeDates(data: WipeDates) {
-    // Use Vercel KV in production
     if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
         try {
             const { kv } = await import('@vercel/kv');
@@ -48,7 +46,7 @@ async function writeWipeDates(data: WipeDates) {
         }
     }
 
-    // Fallback to local file system (development)
+    // No database locally, so use the file
     try {
         await fs.writeFile(WIPE_DATES_FILE, JSON.stringify(data, null, 2));
         return true;
@@ -70,8 +68,8 @@ function getDefaultWipeDates(): WipeDates {
 
 export async function GET(request: Request) {
     try {
-        // Vercel's CDN ignores no-store on the request, so the admin editor adds
-        // ?fresh=... to skip the cached copy. Visitors see a save within two minutes.
+        // Vercel ignores no-store from the browser, so the admin page adds ?fresh= to
+        // skip the cache. Visitors see a save within 2 minutes.
         const fresh = new URL(request.url).searchParams.has('fresh');
         const wipeDates = await readWipeDates();
         return NextResponse.json(wipeDates, {
@@ -97,7 +95,6 @@ export async function PUT(req: NextRequest) {
 
         const body = await req.json().catch(() => null);
 
-        // Validate the structure
         if (
             !body || typeof body.nextWipeWindow !== 'string' || body.nextWipeWindow.length > 128 ||
             typeof body.windowEndsOn !== 'string' ||

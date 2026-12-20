@@ -20,7 +20,6 @@ export default function WipeEditor() {
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
 
-    // Form fields
     const [windowEndsOn, setWindowEndsOn] = useState('');
     const [nextWipeWindow, setNextWipeWindow] = useState('');
     const [wipeCycleMonths, setWipeCycleMonths] = useState('4');
@@ -30,8 +29,7 @@ export default function WipeEditor() {
 
     const fetchWipeDates = async () => {
         try {
-            // ?fresh skips the CDN copy, so an admin always sees live values,
-            // especially straight after saving.
+            // ?fresh skips the cache so admins always see the real dates, even right after saving.
             const response = await fetch('/api/wipe-dates?fresh=' + Date.now(), { cache: 'no-store' });
             if (!response.ok) throw new Error();
             const data = await response.json();
@@ -107,7 +105,7 @@ export default function WipeEditor() {
         return <div className="text-neutral-400">Loading...</div>;
     }
 
-    // Never offer a form that could save over data we could not read.
+    // If we couldn't load it, don't show the form. Saving would wipe the real data.
     if (loadFailed) {
         return <p role="alert">Could not load the current wipe dates. Reload the page to try again.</p>;
     }

@@ -1,4 +1,4 @@
-# Built executable + admin secrets
+# The built exe and anything with keys in it
 dist/
 build/
 *.spec
@@ -13,5 +13,5 @@ queue.jsonl.tmp
 agent.log
 agent.log.*
 *.population.jsonl*
-# Logs copied from live servers contain player IDs and positions
+# Real server logs, these have player IDs and positions in them
 test-logs/*_live.ADM

@@ -19,7 +19,7 @@ export function authenticateIngest(feed: 'pvp' | 'population', request: Request)
   const provided = request.headers.get('x-ingest-key') ?? '';
   const keys = ingestKeys().filter(entry => entry.key);
   let scope: typeof keys[number]['scope'] | undefined;
-  // Always compare the supplied key against both feeds, even after a match.
+  // Check every key even after a match, so the timing doesn't give anything away.
   for (const entry of keys) {
     if (matchesSecret(provided, entry.key!) && entry.feed === feed) scope = entry.scope;
   }

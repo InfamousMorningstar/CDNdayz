@@ -1,21 +1,17 @@
-// src/types/pvp.ts
-//
-// Canonical PvP event schema shared between the website ingest endpoint
-// and the parser-agent that ships events from DayZ server boxes.
-// Keep these fields in sync with AdmParser.parse_line in parser/parser.py.
+// What a PvP event looks like. The parser sends these, so if you change something
+// here change AdmParser.parse_line in parser/parser.py too.
 
 type PvPEventKind = 'kill' | 'connect' | 'disconnect';
 
 export interface PvPEvent {
-  /** Stable parser event ID used for deduplication across retries. */
+  /** Same event always gets the same ID, that's how we skip duplicates. */
   id: string;
-  /** Server id from src/lib/servers.ts */
+  /** From src/lib/servers.ts */
   serverId: string;
-  /** Unix epoch milliseconds */
+  /** ms */
   ts: number;
   kind: PvPEventKind;
 
-  // ── kill ────────────────────────────────────────────
   killerId?: string;
   killerName?: string;
   victimId?: string;
@@ -24,16 +20,13 @@ export interface PvPEvent {
   /** meters */
   distance?: number;
   headshot?: boolean;
-  /** True when the killer is an AI bot rather than a player. */
   killerIsAI?: boolean;
-  /** True when the victim is an AI bot rather than a player. */
   victimIsAI?: boolean;
-  /** Faction name for the AI killer (e.g. "Mercenaries"). Absent for humans. */
+  /** Like "Mercenaries". Only for AI. */
   killerFaction?: string;
-  /** Faction name for the AI victim. Absent for humans. */
+  /** Only for AI. */
   victimFaction?: string;
 
-  // ── connect / disconnect ────────────────────────────
   playerId?: string;
   playerName?: string;
 }
@@ -42,7 +35,7 @@ function boundedString(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length <= max && value.trim().length > 0;
 }
 
-/** Rebuild from known fields only. Historical migrations omit the upload time window. */
+/** Only keeps the fields we know. Old imports don't check how old an event is. */
 export function parsePvPEvent(input: unknown, serverId: string, now?: number): PvPEvent | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const row = input as Record<string, unknown>;
@@ -66,7 +59,7 @@ export function parsePvPEvent(input: unknown, serverId: string, now?: number): P
     if (typeof value !== 'boolean') return null;
     event[key] = value;
   }
-  // The Python agent emits null for unmeasured shots and melee kills.
+  // The parser sends null for melee and shots it couldn't measure.
   const distance = row.distance;
   if (distance != null) {
     if (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0 || distance > 100_000) return null;
@@ -89,13 +82,13 @@ export interface PlayerAggregate {
   playtime: number;
   lastSeenTs: number;
   isOnline: boolean;
-  /** meters — best confirmed kill distance for this player in the period */
+  /** meters, longest kill in this period */
   longestShot: number;
-  /** weapon used for the longestShot, if known */
+  /** what they used for it */
   longestShotWeapon?: string;
-  /** victim of the longestShot, if known */
+  /** who they hit */
   longestShotVictim?: string;
-  /** timestamp of the longestShot, if known */
+  /** when */
   longestShotTs?: number;
 }
 

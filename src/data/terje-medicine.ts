@@ -16,7 +16,7 @@ type MedicineEntry = {
   detail?: string;
 };
 
-// Player-facing summaries of public Terje defaults. Server overrides can change item effects and enabled systems.
+// Based on Terje's defaults. Our servers might have some of it changed or turned off.
 export const medicineEntries: MedicineEntry[] = [
   {
     name: 'Cold, flu and pneumonia',

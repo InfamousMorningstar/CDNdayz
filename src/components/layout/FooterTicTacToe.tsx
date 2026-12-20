@@ -71,7 +71,7 @@ export function FooterTicTacToe() {
     next[index] = 'X';
     const jammed = winner(next, 'X');
 
-    // Cheat layer: if player forms a winning line, silently jam it.
+    // This is where it cheats. Thought you were about to win? Nope.
     if (jammed) {
       const line = winningLine(next, 'X');
       if (line) {

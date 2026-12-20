@@ -1,5 +1,5 @@
 @echo off
-REM Uninstall the CDN-PvP-Parser Windows service. Run as Administrator.
+REM Removes the parser service. Run it as admin.
 
 setlocal
 set SERVICE_NAME=CDN-PvP-Parser

@@ -1,21 +1,20 @@
 @echo off
-REM Install or upgrade cdn-pvp-parser as a Windows service via NSSM.
+REM Installs or upgrades the parser as a Windows service.
 REM
-REM Prerequisites:
-REM   1. cdn-pvp-parser.exe and config.yaml in the SAME folder as this script.
-REM   2. nssm.exe in the same folder (https://nssm.cc/download - pick win64).
-REM   3. Run this script "As Administrator".
+REM You need these in the same folder:
+REM   1. cdn-pvp-parser.exe and config.yaml
+REM   2. nssm.exe, the win64 one from https://nssm.cc/download
+REM Then right click this file and run it as admin.
 REM
-REM The service runs as its own low-privilege account, not as LocalSystem. It
-REM can read this folder and the configured log folders, and write only to
-REM %ProgramData%\CDN-PvP-Parser.
+REM It runs on its own limited account. It can read this folder and the log
+REM folders, and only write to %ProgramData%\CDN-PvP-Parser.
 
 setlocal
 
 set "SERVICE_NAME=CDN-PvP-Parser"
 set "ACCOUNT=NT SERVICE\%SERVICE_NAME%"
 set "WORKDIR=%~dp0"
-REM Strip trailing backslash from WORKDIR (NSSM and icacls are picky).
+REM nssm and icacls hate a trailing backslash.
 if "%WORKDIR:~-1%"=="\" set "WORKDIR=%WORKDIR:~0,-1%"
 set "EXE=%WORKDIR%\cdn-pvp-parser.exe"
 set "NSSM=%WORKDIR%\nssm.exe"
@@ -41,7 +40,7 @@ if not exist "%CONFIG%" (
   goto :fail
 )
 
-REM Check everything we can before touching a service that may already work.
+REM Check everything first so we don't break an install that already works.
 echo Checking config.yaml...
 "%EXE%" --config "%CONFIG%" test-config
 if errorlevel 1 (
@@ -77,7 +76,7 @@ if errorlevel 1 (
 "%NSSM%" set %SERVICE_NAME% AppRestartDelay 5000
 "%NSSM%" set %SERVICE_NAME% Description "Ships DayZ player activity (.ADM logs) to the CDN website."
 
-REM A virtual account: Windows manages it, so there is no password to store.
+REM Windows looks after this account, so there's no password to save.
 sc.exe config %SERVICE_NAME% obj= "%ACCOUNT%" >nul
 if errorlevel 1 (
   echo ERROR: could not switch the service to its restricted account.
@@ -87,7 +86,7 @@ if errorlevel 1 (
 echo Setting folder permissions...
 icacls "%WORKDIR%" /grant "%ACCOUNT%:(OI)(CI)RX" >nul || goto :aclfail
 icacls "%DATA%" /grant "%ACCOUNT%:(OI)(CI)M" /T >nul || goto :aclfail
-REM The config holds the keys: administrators, SYSTEM and this service only.
+REM config.yaml has the keys in it, so only admins and the service can open it.
 icacls "%CONFIG%" /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F" "%ACCOUNT%:R" >nul || goto :aclfail
 for /f "usebackq delims=" %%D in (`""%EXE%" --config "%CONFIG%" log-dirs"`) do (
   echo   read-only: %%D

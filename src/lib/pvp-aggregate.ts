@@ -1,7 +1,4 @@
-// src/lib/pvp-aggregate.ts
-//
-// Pure aggregation of raw PvP events into per-player rollups for the
-// leaderboard. No I/O — given a list of events, returns ranked players.
+// Turns the raw kill log into the leaderboard. No database stuff in here.
 
 import type { PvPEvent, PlayerAggregate, LeaderboardPeriod, LongestShotRecord } from '@/types/pvp';
 
@@ -14,24 +11,20 @@ export function periodCutoff(period: LeaderboardPeriod, now = Date.now()): numbe
   }
 }
 
-/**
- * Render the display name used for an AI side in kill feeds and marksmanship
- * records. AI individual names are never shown — only the faction (if known).
- */
+/** What to call an AI in the feed. We only ever show the faction. */
 export function formatAIDisplayName(faction?: string): string {
   return faction ? `AI (${faction})` : 'AI';
 }
 
-/** Render either the player's real name or an AI faction label. */
 function victimDisplay(ev: PvPEvent): string {
   if (ev.victimIsAI) return formatAIDisplayName(ev.victimFaction);
   return ev.victimName ?? 'Unknown';
 }
 
-// Expire idle players even when the entire server goes quiet.
+// Nobody's done anything for a while, so count them as offline.
 const STALE_ONLINE_MS = 30 * 60 * 1000;
 
-// Only estimate playtime when a disconnect is missing.
+// Only guess playtime if we never saw them leave.
 const MAX_SESSION_MS = 12 * 60 * 60 * 1000;
 
 interface MutablePlayer {
@@ -77,13 +70,8 @@ interface AggregateResult {
   playersOnline: number;
 }
 
-/**
- * Aggregate raw events into a ranked leaderboard plus marksmanship records.
- *
- * @param events  Events across one or more servers, in any order.
- * @param period  Time window — events older than the cutoff are ignored.
- * @param now     Override "now" for testing; defaults to Date.now().
- */
+/** Builds the leaderboard and the longest shots list.
+    `now` is only there so tests can fake the time. */
 export function aggregate(
   events: PvPEvent[],
   period: LeaderboardPeriod,
@@ -99,7 +87,7 @@ export function aggregate(
 
   for (const ev of sorted) {
     if (ev.kind === 'kill') {
-      // Skip AI-vs-AI entirely (UI scope is player engagements only).
+      // Two AI fighting each other, doesn't count.
       if (ev.killerIsAI && ev.victimIsAI) continue;
 
       if (!ev.killerIsAI && ev.killerId && ev.killerName) {
@@ -132,7 +120,7 @@ export function aggregate(
     } else if (ev.kind === 'connect') {
       if (!ev.playerId || !ev.playerName) continue;
       const p = ensure(players, ev.playerId, ev.playerName, ev.ts);
-      // A reconnect closes the previous unpaired session.
+      // They joined again and we never saw them leave, so close the old session.
       if (p.openSessionStart !== null) {
         p.playtimeMs += Math.min(MAX_SESSION_MS, ev.ts - p.openSessionStart);
       }
@@ -157,7 +145,7 @@ export function aggregate(
       p.playtimeMs += Math.min(MAX_SESSION_MS, sessionAge);
       isLive = sessionAge < MAX_SESSION_MS && now - p.lastSeenTs < STALE_ONLINE_MS;
     }
-    // Skip ghost players with no meaningful activity.
+    // Joined but did nothing, leave them off.
     if (p.kills === 0 && p.deaths === 0 && p.playtimeMs === 0) continue;
     totalKills += p.kills;
 
@@ -179,7 +167,7 @@ export function aggregate(
     });
   }
 
-  // Rank by kills desc, then by K/D desc as tie-breaker.
+  // Most kills first, then K/D.
   result.sort((a, b) => {
     if (b.kills !== a.kills) return b.kills - a.kills;
     const akd = a.deaths === 0 ? a.kills : a.kills / a.deaths;

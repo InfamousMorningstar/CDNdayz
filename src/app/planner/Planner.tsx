@@ -39,8 +39,7 @@ export default function Planner() {
     if (location.hash) window.history.replaceState(null,'',location.pathname);
   }
   useEffect(() => {
-    // Also listen for hashchange so pasting a second share link into the
-    // same tab loads it.
+    // So pasting another share link into the same tab still loads it.
     function loadShared() {
       if (!location.hash.startsWith('#plan=')) return;
       const shared = decode(location.hash.slice(6));

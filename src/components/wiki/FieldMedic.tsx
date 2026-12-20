@@ -25,7 +25,7 @@ const clues = {
   'Psi zone': ['Psionic zones', 'Mental state'],
 };
 type Clue = keyof typeof clues;
-// Explicit lists so reordering `clues` can't move a cause into the symptoms row.
+// Listed by hand so moving `clues` around can't put a cause under symptoms.
 const symptoms: Clue[] = ['Bleeding', 'Coughing', 'Vomiting', 'Losing health', 'Blurred vision', 'Yawning', 'Panic or hallucinations', 'Bruising', 'Pain icon', 'Organ injury icon'];
 const causes = (Object.keys(clues) as Clue[]).filter(k => !symptoms.includes(k));
 const regions: Record<string, Clue[]> = {
