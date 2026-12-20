@@ -9,6 +9,7 @@ import {
   Map, Menu, Moon, Package, RadioTower, RefreshCw, ScrollText, HeartHandshake,
   Sun, TentTree, Wrench, X,
 } from 'lucide-react';
+import { BootScreen } from '@/components/layout/BootScreen';
 import { useTheme } from '@/components/layout/ThemeProvider';
 import { DiscordLink } from '@/components/ui/DiscordLink';
 import { DISCORD_INVITE_URL } from '@/lib/links';
@@ -92,7 +93,7 @@ export function Navbar() {
       <div className="v2-shell v2-header-inner">
         <Link className="v2-brand" href="/" onClick={clickBrand} aria-label="CDN DayZ home">
           <Image src="/Logo/Logo.png" alt="" width={38} height={38} />
-          CDN DayZ
+          <span className="v2-brand-name">CDN DayZ</span>
         </Link>
         <nav aria-label="Main navigation" className="v2-nav">
           {mainLinks.map(navLink)}
@@ -113,6 +114,7 @@ export function Navbar() {
             </div>
           </div>
         </nav>
+        <span className="v2-compass" aria-hidden="true"><span className="v2-compass-ticks" /></span>
         <div className="v2-header-actions">
           <button className="v2-icon-button" type="button" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
             {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
@@ -133,6 +135,7 @@ export function Navbar() {
           </button>
         </div>
       </div>
+      {pathname === '/' && <BootScreen />}
       <nav id="mobile-navigation" aria-label="Mobile navigation" className="v2-mobile-nav" hidden={menu !== 'mobile'}>
         <div className="v2-shell">
           {mainLinks.map(navLink)}

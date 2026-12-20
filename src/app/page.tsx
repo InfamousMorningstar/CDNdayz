@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Compass, Map, Puzzle, Wrench } from 'lucide-react';
-import { BootScreen } from '@/components/sections/BootScreen';
 import { Hero } from '@/components/sections/Hero';
 import { TerrainShowcase } from '@/components/sections/TerrainShowcase';
 import { ServerList } from '@/components/server/ServerList';
@@ -26,7 +25,6 @@ const resources = [
 export default function Home() {
   return (
     <div className="v2-home" data-page-design="home">
-      <BootScreen />
       <Hero />
       <section className="v2-shell v2-section" aria-labelledby="home-servers-title">
         <div className="v2-section-heading">
