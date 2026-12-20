@@ -44,7 +44,7 @@
   font-weight: 660;
 }
 
-.mod-catalog-jump:hover { color: var(--mod-accent); }
+@media (hover: hover) { .mod-catalog-jump:hover { color: var(--mod-accent); } }
 .mod-catalog-scene { perspective: 850px; }
 
 .mod-catalog-photo {
@@ -104,6 +104,11 @@
 .mod-inventory-summary > span:first-child { display: inline-flex; align-items: center; gap: 5px; color: var(--v2-online); font-weight: 620; }
 .mod-inventory-summary > span:last-child { margin-left: auto; }
 .mod-inventory-list { border: 1px solid var(--v2-line); border-radius: 11px; background: var(--v2-surface); }
+.mod-record { display: grid; }
+/* The preview goes back where the list was as it closes. */
+.mod-record-preview, .mod-record-details { grid-area: 2 / 1; }
+.mod-record-preview { transition: opacity 110ms ease-out 140ms; }
+@starting-style { .mod-record-preview { opacity: 0; } }
 .mod-record + .mod-record { border-top: 1px solid var(--v2-line); }
 .mod-record-toggle {
   display: grid;
@@ -117,7 +122,7 @@
   text-align: left;
 }
 
-.mod-record-toggle:hover { background: var(--v2-subtle); }
+@media (hover: hover) { .mod-record-toggle:hover { background: var(--v2-subtle); } }
 .mod-record-toggle svg { color: var(--v2-muted); transition: transform 220ms ease; }
 .mod-record-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .mod-record-title strong { display: block; overflow-wrap: anywhere; font-size: .92rem; font-weight: 680; line-height: 1.32; }
@@ -162,5 +167,7 @@
 
 @media (prefers-reduced-motion: reduce), (hover: none) {
   .mod-catalog-photo { transform: none; transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
   .mod-record-toggle svg { transition: none; }
 }

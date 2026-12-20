@@ -12,7 +12,7 @@
   --v2-nav-height: 70px;
   --v2-gutter: clamp(20px, 4.5vw, 64px);
   --ease-out: cubic-bezier(.23, 1, .32, 1);
-  /* Every pointer-tilted scene follows the mouse at the same pace. */
+  /* Same speed for everything that tilts with the mouse. */
   --scene-motion: transform 320ms var(--ease-out);
 }
 
@@ -40,14 +40,61 @@ body {
 }
 
 .v2-header {
+  --bar-top: calc(8px + env(safe-area-inset-top, 0px));
+  --bar-inset: max(16px, (100% - 1380px) / 2);
+  --safe-gutter: max(var(--v2-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+  --glass: #fafbf9bd;
+  --glass-text: #303634;
+  --rim: #ffffffed;
+  --edge: #15251f24;
+  --shine: #ffffff70;
   position: fixed;
   z-index: 50;
   inset: 0 0 auto;
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--bar-top);
   color: var(--v2-ink);
-  background: color-mix(in srgb, var(--v2-base) 88%, transparent);
-  box-shadow: inset 0 -1px var(--v2-line);
-  backdrop-filter: blur(22px) saturate(135%);
+}
+.dark .v2-header {
+  --glass: #0e1514c2;
+  --glass-text: #e6ebe8;
+  --rim: #ffffff69;
+  --edge: #ffffff2b;
+  --shine: #ffffff14;
+}
+
+/* The menus need to blur the page too, so keep the filter off their parent. */
+.v2-header::before {
+  content: "";
+  position: absolute;
+  inset: var(--bar-top) var(--bar-inset) 0;
+  z-index: -1;
+  border-radius: 26px;
+}
+.v2-header::before, .v2-dropdown, .v2-mobile-nav::before {
+  background:
+    linear-gradient(110deg, var(--rim), transparent 42%, var(--edge) 73%, var(--rim)) top / 100% 1px no-repeat,
+    radial-gradient(ellipse 85% 110% at 20% 0, var(--shine), transparent),
+    var(--glass);
+  box-shadow:
+    inset 0 0 0 1px var(--edge), inset 0 1px 1px var(--shine),
+    inset 0 -2px 5px #0718120d, 0 1px 3px #07181212, 0 8px 24px #07181214;
+}
+.v2-header::before, .v2-dropdown {
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .v2-header::before, .v2-dropdown, .v2-mobile-nav::before {
+    background: var(--v2-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v2-header::before { animation: bar-settle 420ms var(--ease-out); }
+  @keyframes bar-settle {
+    from { transform: translateY(-5px) scale(.98, .94); }
+  }
 }
 
 .v2-brand,
@@ -64,7 +111,7 @@ body {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  width: min(100% - var(--v2-gutter) * 2, var(--header-width));
+  width: min(100% - var(--safe-gutter) * 2, var(--header-width));
   min-height: var(--v2-nav-height);
   gap: 12px;
 }
@@ -82,7 +129,8 @@ body {
 
 .v2-brand img { object-fit: contain; border-radius: 7px; }
 
-.v2-header .v2-brand { font-size: 1.2rem; letter-spacing: -.045em; gap: var(--logo-gap); padding-right: .25em; }
+.v2-header .v2-brand { gap: var(--logo-gap); }
+.v2-brand-name { width: 6.4rem; }
 .v2-header .v2-brand img { width: var(--logo-size); height: var(--logo-size); border-radius: 11px; }
 .v2-header-actions { justify-self: end; gap: 12px; }
 .v2-nav {
@@ -94,8 +142,7 @@ body {
   height: var(--v2-nav-height);
 }
 
-/* The compass scale sits below the nav's labels, in the same grid column. The
-   loading screen borrows this very element, so it has nothing to hand over. */
+/* The loading screen uses this exact compass, so careful when you move it. */
 .v2-compass {
   --major: 5%;
   --minor: 1.25%;
@@ -111,7 +158,7 @@ body {
   inset: auto 0 0;
 }
 .v2-compass-ticks {
-  /* Centre each division on its bearing, including the one at true north. */
+  /* Keeps the middle tick exactly in the middle. */
   --tick: linear-gradient(90deg, transparent calc(50% - .5px), #000 0 calc(50% + .5px), transparent 0);
   --ink: color-mix(in srgb, var(--v2-muted) 46%, transparent);
   height: 9px;
@@ -122,7 +169,7 @@ body {
     var(--tick) center bottom / var(--minor) 3px repeat-x;
 }
 .v2-compass::after {
-  /* As wide as the scale, so moving it needs only a transform. */
+  /* Full width so the arrow can be moved with just a transform. */
   content: "";
   height: 10px;
   background: var(--v2-accent);
@@ -147,15 +194,14 @@ body {
 
 .v2-nav > a,
 .v2-nav button,
-.v2-dropdown a,
-.v2-mobile-nav a {
+.v2-dropdown a {
   display: flex;
   gap: 9px;
   align-items: center;
   padding: 9px 12px;
   min-height: 40px;
   border-radius: 9px;
-  color: var(--v2-muted);
+  color: var(--glass-text);
   font-size: .9rem;
   font-weight: 610;
   text-align: left;
@@ -165,17 +211,13 @@ body {
 .v2-nav > a, .v2-nav button { justify-content: center; padding-inline: 4px; }
 .v2-nav button { width: 100%; gap: 6px; }
 .v2-nav svg, .v2-mobile-nav svg { flex: none; stroke-width: 1.7; }
-.v2-nav :is(a, button):is(:hover, :focus-visible, [aria-current], [aria-expanded="true"]),
+.v2-nav :is(a, button):is(:focus-visible, [aria-current], [aria-expanded="true"]),
 .v2-resource-menu:has([aria-current]) button { color: var(--v2-ink); }
-.v2-nav :is(a, button):is(:hover, :focus-visible, [aria-current], [aria-expanded="true"]) > svg:first-child,
-.v2-resource-menu:has([aria-current]) button > svg:first-child,
-.v2-mobile-nav a[aria-current] svg { color: var(--v2-accent); }
+.v2-nav :is(a, button):is(:focus-visible, [aria-current], [aria-expanded="true"]) > svg:first-child,
+.v2-resource-menu:has([aria-current]) button > svg:first-child { color: var(--v2-accent); }
 .v2-nav button > svg:last-child { transition: transform 180ms ease; }
 .v2-nav button[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
-.v2-dropdown a:hover,
-.v2-dropdown a[aria-current],
-.v2-mobile-nav a:hover,
-.v2-mobile-nav [aria-current="page"] {
+.v2-dropdown a[aria-current] {
   background: var(--v2-subtle);
   color: var(--v2-ink);
 }
@@ -184,39 +226,79 @@ body {
 
 .v2-dropdown {
   position: absolute;
-  top: calc(100% + 21px);
+  top: calc(100% + 23px);
   right: 0;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 3px 6px;
   width: 390px;
   padding: 9px;
-  border: 1px solid var(--v2-line);
-  border-radius: 14px;
-  background: var(--v2-surface);
-  box-shadow: 0 16px 40px #0002;
+  border-radius: 20px;
+  max-height: calc(100dvh - var(--bar-top) - var(--v2-nav-height) - 18px);
+  overflow-y: auto;
+  transform-origin: calc(100% - 65px) 0;
+  transition: transform 240ms var(--ease-out), opacity 150ms ease-out, display 150ms;
+  transition-behavior: allow-discrete;
+}
+@media (hover: hover) {
+  .v2-nav :is(a, button):hover { color: var(--v2-ink); }
+  .v2-nav :is(a, button):hover > svg:first-child { color: var(--v2-accent); }
+  .v2-dropdown a:hover { background: var(--v2-subtle); color: var(--v2-ink); }
 }
 
-/* Menus and help panels open quickly from where they were asked for. They
-   close at once. Reduced motion keeps the fade and drops the movement. */
-.v2-dropdown, .v2-mobile-nav, .join-help, .egg-toast {
+/* Menus and popups. Reduced motion still gets the fade, just no movement. */
+.egg-toast {
   transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
 }
-.v2-dropdown { transform-origin: calc(100% - 55px) 0; }
+.join-help, .atlas-guide-content, .mod-record-details {
+  transition: opacity 140ms ease-out, transform 180ms var(--ease-out), display 140ms;
+  transition-behavior: allow-discrete;
+}
+:is(.v2-dropdown, .join-help, .atlas-guide-content, .mod-record-details)[hidden] { opacity: 0; }
 @starting-style {
-  .v2-dropdown, .v2-mobile-nav, .join-help, .egg-toast { opacity: 0; }
+  .v2-dropdown, .join-help, .atlas-guide-content, .mod-record-details, .egg-toast { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   @starting-style {
-    .v2-dropdown { transform: scale(.97); }
-    .v2-mobile-nav, .join-help { transform: translateY(-6px); }
+    .v2-dropdown { transform: translateY(-6px) scale(.96); }
+    .join-help, .atlas-guide-content, .mod-record-details { transform: translateY(-5px); }
     .egg-toast { transform: translateY(8px); }
   }
-  .v2-button:active, .v2-icon-button:active, .store-button:active { transform: scale(.97); }
+  :is(.join-help, .atlas-guide-content, .mod-record-details)[hidden] { transform: translateY(-5px); }
+  .v2-dropdown[hidden] { transform: translateY(-4px) scale(.98); }
+  .v2-header .v2-icon-button:not(.v2-menu-toggle):active { transform: scale(.97); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .v2-button:active, .v2-icon-button:not(.v2-menu-toggle):active, .store-button:active { transform: scale(.97); }
+}
+@media (any-pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  main :where(a, button, summary) { transition: transform 165ms var(--ease-out); }
+  main [data-pressed]:not(.bench-grid button) { transform: scale(.975); transition-duration: 45ms; }
+  .bench-grid button[data-pressed] { background: #7ac7b454; }
+  .handbook-faq-group summary span:last-child, .event-page summary svg { transition: transform 180ms var(--ease-out); }
+  :is(.finder-quiz, .medic, .manual-color-key, .manual-sources, .v2-footer-game) summary { list-style: none; }
+  :is(.finder-quiz, .medic, .manual-color-key, .manual-sources, .v2-footer-game) summary::-webkit-details-marker { display: none; }
+  :is(.finder-quiz, .medic, .manual-color-key, .manual-sources, .v2-footer-game) summary::before {
+    content: "";
+    display: inline-block;
+    width: .6em;
+    height: .6em;
+    margin-right: .5em;
+    background: currentColor;
+    clip-path: polygon(12% 0, 100% 50%, 12% 100%);
+    transition: transform 180ms var(--ease-out);
+  }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details::details-content {
+    transition: opacity 140ms ease-out, transform 180ms var(--ease-out), content-visibility 140ms;
+    transition-behavior: allow-discrete;
+  }
+  details:not([open])::details-content { opacity: 0; }
+  details:not([open], .manual-color-key)::details-content { transform: translateY(-5px); }
 }
 
 .v2-header [hidden] { display: none; }
-.v2-header .v2-menu-toggle, .v2-mobile-nav { display: none; }
+.v2-header .v2-menu-toggle, .v2-menu-window, .v2-menu-shade { display: none; }
 
 .v2-button,
 .v2-icon-button {
@@ -245,13 +327,9 @@ body {
   color: var(--v2-base);
 }
 
-.v2-button-small:hover { opacity: .85; }
 .v2-button-primary { background: #c73f3c; color: #fff; }
-.v2-button-primary:hover { background: #a92f2d; }
 .v2-button-glass { color: #fff; border-color: #ffffff59; background: #18221fa0; }
-.v2-button-glass:hover { background: #242d2b; }
 .v2-button-secondary { background: var(--v2-surface); border-color: var(--v2-line); }
-.v2-button-secondary:hover,
 .v2-button-secondary[aria-pressed="true"] { background: var(--v2-subtle); border-color: var(--v2-muted); }
 
 .v2-icon-button {
@@ -261,9 +339,8 @@ body {
   color: var(--v2-muted);
 }
 
-.v2-icon-button:hover { color: var(--v2-ink); background: var(--v2-subtle); }
 
-.v2-header .v2-icon-button { border: 1px solid var(--v2-line); border-radius: 50%; min-height: 40px; width: 40px; min-width: 40px; }
+.v2-header .v2-icon-button { border: 1px solid var(--edge); color: var(--glass-text); border-radius: 50%; min-height: 40px; width: 40px; min-width: 40px; }
 .v2-header-discord {
   background: #b63232;
   color: white;
@@ -272,7 +349,6 @@ body {
   min-height: 40px;
   box-shadow: inset 0 1px 0 #ffffff32, 0 3px 10px #8b151517;
 }
-.v2-header-discord:hover { background: #9f2929; opacity: 1; }
 .v2-header-discord svg { transition: transform 200ms ease; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .v2-header-discord:hover svg { transform: translate(2px, -2px); }
@@ -288,8 +364,16 @@ body {
   min-height: 36px;
 }
 
-.v2-text-link:hover { text-decoration: underline; text-underline-offset: .24em; }
 
+@media (hover: hover) {
+  .v2-button-small:hover { opacity: .85; }
+  .v2-button-primary:hover { background: #a92f2d; }
+  .v2-button-glass:hover { background: #242d2b; }
+  .v2-button-secondary:hover { background: var(--v2-subtle); border-color: var(--v2-muted); }
+  .v2-icon-button:hover { color: var(--v2-ink); background: var(--v2-subtle); }
+  .v2-header-discord:hover { background: #9f2929; opacity: 1; }
+  .v2-text-link:hover { text-decoration: underline; text-underline-offset: .24em; }
+}
 :is(.v2-header, .v2-home, .v2-server-page, .v2-footer) :focus-visible {
   outline: 2px solid var(--v2-accent);
   outline-offset: 3px;
@@ -311,7 +395,7 @@ body {
   border-radius: clamp(20px, 3.2vw, 39px);
   overflow: hidden;
   color: #fff;
-  background: #141c1b;
+  background: #111918;
 }
 
 .v2-hero-stage {
@@ -319,18 +403,12 @@ body {
   z-index: -1;
   inset: 0;
   perspective: 1000px;
-  /* Composite the parallax image and shading before clipping the rounded corners. */
-  mask-image: linear-gradient(black, black);
-}
-
-.v2-hero-stage::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  background:
-    linear-gradient(90deg, #111918 0%, #111918dd 19%, #11191899 40%, #11191813 75%),
-    linear-gradient(0deg, #10181585, transparent 48%);
-  pointer-events: none;
+  /* Fade the photo into the dark behind it. Don't put a dark layer on top
+     instead, the photo leaks round it and you get a bright line on the corners. */
+  mask:
+    linear-gradient(90deg, transparent, #0002 19%, #0006 40%, #000000ec 75%),
+    linear-gradient(0deg, #0000007a, #000 48%);
+  mask-composite: intersect;
 }
 
 .v2-hero-scene {
@@ -418,7 +496,7 @@ body {
 .v2-resource-band { background: var(--v2-subtle); }
 .v2-resource-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--v2-line); border: 1px solid var(--v2-line); border-radius: 20px; overflow: hidden; }
 .v2-resource-tile { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 13px; background: var(--v2-surface); min-height: 112px; padding: 22px; }
-.v2-resource-tile:hover { background: var(--v2-base); }
+@media (hover: hover) { .v2-resource-tile:hover { background: var(--v2-base); } }
 .v2-resource-tile:focus-visible { outline-offset: -3px; }
 .v2-resource-tile > svg:first-child { color: var(--v2-accent); }
 .v2-resource-tile > svg:last-child { color: var(--v2-muted); margin-top: 4px; }
@@ -434,7 +512,7 @@ body {
 .v2-news-links { margin-bottom: 8px; }
 .v2-news-links li + li { border-top: 1px solid var(--v2-line); }
 .v2-news-links a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 10px; font-size: .9rem; font-weight: 600; }
-.v2-news-links a:hover { color: var(--v2-accent); }
+@media (hover: hover) { .v2-news-links a:hover { color: var(--v2-accent); } }
 .v2-news-links a > span { display: grid; gap: 2px; }
 .v2-news-links time { font-size: .78rem; color: var(--v2-muted); font-weight: 450; }
 .v2-news-links svg { flex-shrink: 0; }
@@ -493,7 +571,7 @@ body {
 .v2-copy { min-width: 90px; min-height: 37px; padding: 5px 10px; }
 .v2-favorite[aria-pressed="true"] { color: var(--v2-restarting); }
 .v2-directory-updated { margin-top: 11px; }
-/* The label always spells out the play style; colour only reinforces it. */
+/* The text says PvE or PvP too, so it's not only the colour. */
 .server-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
 .server-tag {
   --tag: var(--v2-ink);
@@ -523,7 +601,7 @@ body {
 .v2-footer-main > div { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
 .v2-footer-main h2 { font-family: inherit; font-size: .9rem; font-weight: 700; color: var(--v2-ink); }
 .v2-footer a:not(.v2-brand) { display: inline-flex; align-items: center; gap: 4px; min-height: 27px; }
-.v2-footer a:hover, .v2-footer summary:hover { color: var(--v2-ink); text-decoration: underline; text-underline-offset: .2em; }
+@media (hover: hover) { .v2-footer a:hover, .v2-footer summary:hover { color: var(--v2-ink); text-decoration: underline; text-underline-offset: .2em; } }
 .v2-footer-legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 15px; align-items: baseline; padding-top: 15px; font-size: .75rem; border-top: 1px solid var(--v2-line); }
 .v2-footer-legal p { max-width: 85ch; }
 .v2-footer-game summary { cursor: pointer; }
@@ -559,19 +637,113 @@ body {
 }
 
 @media (max-width: 920px) {
-  :root { --v2-nav-height: 62px; }
+  :root { --v2-nav-height: max(62px, 2.8rem); }
+  html { scrollbar-gutter: stable; }
+  html:has(.v2-header[data-menu]) { overflow: hidden; }
+  .v2-header {
+    --sheet: 235ms cubic-bezier(.32, .05, .23, 1);
+    --grip: calc(44px + env(safe-area-inset-bottom, 0px));
+    --bar-inset: 8px;
+  }
+  .v2-header::before { border-radius: 22px; }
+  .v2-header:has([data-swiped]) { --sheet: 215ms cubic-bezier(.23, .48, .22, 1); }
+  .v2-header[data-menu] { --sheet: 340ms cubic-bezier(.25, .5, .2, 1); }
+  .v2-header[data-dragging] { --sheet: 0s; }
   .v2-header-inner { --logo-size: 34px; --logo-gap: 9px; grid-template-columns: 1fr auto; }
-  /* There is no nav row to point at here, so the marker rests at the centre. */
+  /* No nav links on phones, so the arrow just sits in the middle. */
   .v2-compass { --major: 10%; --minor: 2.5%; grid-area: auto; width: min(56vw, 480px); }
   .v2-compass::after { transform: none; }
-  .v2-header .v2-brand { font-size: 1.08rem; }
+  /* The first drag stutters if the ticks don't have their own layer. */
+  html:not([data-boot]) .v2-compass { z-index: 2; transition: transform var(--sheet); will-change: transform; }
+  html:not([data-boot]) [data-menu] .v2-compass { transform: translateY(calc(var(--menu-height) - 6px - env(safe-area-inset-bottom, 0px) + var(--pull, 0px))); }
+  .v2-header .v2-brand { min-height: 44px; }
+  .v2-brand-name { width: min(5.8rem, 36vw); }
+  .v2-header .v2-brand img { flex: none; }
   .v2-header-actions { gap: 8px; }
   .v2-nav, .v2-header .v2-header-discord { display: none; }
+  .v2-header .v2-icon-button { width: 44px; min-width: 44px; min-height: 44px; touch-action: manipulation; }
   .v2-header .v2-menu-toggle { display: inline-flex; border-radius: 12px; background: var(--v2-ink); color: var(--v2-base); }
-  .v2-mobile-nav { display: block; border-top: 1px solid var(--v2-line); background: var(--v2-base); max-height: calc(100dvh - var(--v2-nav-height) - env(safe-area-inset-top, 0px)); overflow: auto; padding-block: 12px 18px; box-shadow: 0 18px 24px #0002; }
-  .v2-mobile-nav .v2-shell { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 5px; }
-  .v2-mobile-nav a { min-height: 44px; padding-inline: 7px; font-size: .85rem; }
-  .v2-mobile-nav a:last-child { color: var(--v2-accent); }
+  .v2-menu-toggle span { display: grid; gap: 4px; }
+  .v2-menu-toggle i { width: 18px; height: 2px; background: currentColor; border-radius: 2px; transition: transform var(--sheet), opacity var(--sheet); }
+  [data-menu] .v2-menu-toggle i:first-child { transform: translateY(6px) rotate(45deg); }
+  [data-menu] .v2-menu-toggle i:nth-child(2) { transform: scaleX(0); opacity: 0; }
+  [data-menu] .v2-menu-toggle i:last-child { transform: translateY(-6px) rotate(-45deg); }
+
+  .v2-menu-shade, .v2-menu-window { display: block; position: absolute; pointer-events: none; }
+  .v2-menu-shade { inset: 100% 0 auto; height: 100dvh; background: #05080766; opacity: 0; transition: opacity var(--sheet); touch-action: none; }
+  [data-menu] .v2-menu-shade { opacity: var(--dim, 1); pointer-events: auto; }
+  .v2-menu-window { inset: calc(100% + 6px) var(--bar-inset) auto; overflow: clip; border-radius: 22px 22px 0 0; padding-bottom: 18px; }
+  .v2-mobile-nav {
+    position: relative;
+    padding-bottom: var(--grip);
+    transform: translate3d(0, -100%, 0);
+    transition: transform var(--sheet);
+  }
+  /* Blurring the whole panel drops frames on phones. */
+  .v2-mobile-nav::before {
+    --glass: var(--v2-surface);
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 22px;
+    box-shadow: inset 0 0 0 1px var(--edge), inset 0 -2px 5px #07181212;
+  }
+  [data-menu] .v2-mobile-nav { transform: translate3d(0, var(--pull, 0px), 0); pointer-events: auto; }
+  .v2-menu-links { overflow: clip; }
+  /* Slides the other way so Servers shows up first, not the bottom of the menu. */
+  .v2-menu-scroll {
+    max-height: calc(100dvh - var(--v2-nav-height) - var(--grip) - var(--bar-top) - 14px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    transform: translate3d(0, calc(100% + var(--grip) - 22px), 0);
+    transition: transform var(--sheet);
+  }
+  [data-menu] .v2-menu-scroll, [data-swiped] .v2-menu-scroll { transform: translate3d(0, 0, 0); }
+  .v2-mobile-nav .v2-shell { width: min(600px, 100% - 2 * (var(--safe-gutter) - var(--bar-inset))); padding-block: 12px 6px; }
+  .v2-mobile-nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    border-radius: 12px;
+    padding: 8px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    font-size: .92rem;
+    font-weight: 590;
+    color: var(--glass-text);
+    transition: transform 165ms var(--ease-out), opacity 140ms ease;
+  }
+  .v2-menu-main a { min-height: 62px; gap: 16px; font-size: 1.65rem; font-weight: 710; letter-spacing: -.04em; color: var(--v2-ink); }
+  .v2-menu-main svg { width: 23px; height: 23px; stroke-width: 1.6; }
+  .v2-menu-resources {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 45%)), 1fr));
+    gap: 2px 8px;
+    margin-top: 12px;
+    border-top: 1px solid var(--v2-line);
+    padding-top: 12px;
+  }
+  .v2-menu-resources a:nth-last-child(-n+2) { margin-top: 14px; justify-content: center; }
+  .v2-menu-resources a:nth-last-child(2) { background: var(--v2-subtle); color: var(--v2-ink); }
+  .v2-mobile-nav a[aria-current] { background: var(--v2-subtle); color: var(--v2-accent); }
+  .v2-mobile-nav .v2-menu-discord { justify-content: center; color: white; background: #b63232; font-weight: 670; min-height: 52px; font-size: 1rem; }
+  .v2-mobile-nav a[data-pressed] { transform: scale(.97); opacity: .92; transition-duration: 40ms; }
+}
+
+@media (max-width: 370px) {
+  .v2-menu-resources a { font-size: .87rem; gap: 6px; padding-inline: 4px; }
+  .v2-mobile-nav .v2-menu-discord { font-size: .91rem; }
+}
+
+@media (max-width: 920px) and (prefers-reduced-motion: reduce) {
+  html:not([data-boot]) .v2-compass, .v2-menu-toggle i { transition: none; }
+  .v2-menu-scroll, .v2-header .v2-mobile-nav, .v2-mobile-nav a[data-pressed], .v2-header .v2-icon-button:active { transform: none; }
+  html:not([data-boot]) [data-menu] .v2-compass { transform: none; }
+  .v2-header .v2-mobile-nav, .v2-menu-shade { transition: opacity 115ms ease-out; }
+  .v2-mobile-nav { opacity: 0; }
+  [data-menu] .v2-mobile-nav { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -581,7 +753,7 @@ body {
 
 @media (max-width: 700px) {
   .v2-hero { align-items: flex-end; min-height: clamp(500px, 120vw, 600px); }
-  .v2-hero-stage::after { background: linear-gradient(0deg, #111918 0%, #111918d9 35%, #1119182b 75%), linear-gradient(90deg, #1119187a, transparent 70%); }
+  .v2-hero-stage { mask-image: linear-gradient(0deg, transparent, #00000026 35%, #000000d4 75%), linear-gradient(90deg, #00000085, #000 70%); }
   .v2-hero-image { object-position: 86% 50%; }
   .v2-hero-copy { padding: 27px 23px 32px; }
   .v2-hero h1 { font-size: clamp(3.75rem, 13vw, 5.5rem); }
@@ -609,7 +781,6 @@ body {
   .v2-server-connect code { flex-basis: 100%; }
 }
 
-.v2-dropdown { max-height: calc(100dvh - var(--v2-nav-height) - 24px); overflow-y: auto; }
 .finder-tip { margin-block: 16px; font-size: .92rem; color: var(--v2-muted); }
 .v2-directory-filters select { min-width: 0; max-width: 100%; flex-grow: 1; }
 .finder-system::first-letter { text-transform: uppercase; }
@@ -629,7 +800,7 @@ body {
   .v2-server-row .v2-player-count { grid-column:2; grid-row:2; justify-self:end; }
   .v2-server-row .v2-server-identity { grid-row:span 2; }
 }
-/* Comfortable tap targets on phones and tablets. */
+/* Big enough to tap with a thumb. */
 @media (pointer: coarse), (max-width: 700px) {
   .v2-footer a:not(.v2-brand), .v2-footer-game summary, .finder-quiz summary { min-height: 40px; align-content: center; }
   .v2-footer-main > div { gap: 0; }

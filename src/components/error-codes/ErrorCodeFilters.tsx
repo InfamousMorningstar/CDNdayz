@@ -49,6 +49,7 @@ export function ErrorCodeFilters({
               key={category}
               type="button"
               onClick={() => onCategoryChange(category)}
+              aria-controls="error-results"
               aria-pressed={isActive}
             >
               {category}

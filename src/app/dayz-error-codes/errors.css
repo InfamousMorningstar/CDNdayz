@@ -134,7 +134,7 @@
   border-radius: 8px;
 }
 
-.error-search-clear:hover { background: var(--error-wash); }
+@media (hover: hover) { .error-search-clear:hover { background: var(--error-wash); } }
 .error-categories { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .error-categories button {
@@ -148,12 +148,9 @@
   font-weight: 635;
 }
 
-.error-categories button:hover, .error-categories button[aria-pressed="true"] {
-  border-color: var(--error-blue);
-  color: var(--error-blue);
-}
-
+@media (hover: hover) { .error-categories button:hover { border-color: var(--error-blue); color: var(--error-blue); } }
 .error-categories button[aria-pressed="true"] {
+  border-color: var(--error-blue);
   background: var(--error-blue);
   color: var(--v2-surface);
 }

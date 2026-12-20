@@ -1,8 +1,9 @@
-/* The inline script opts in on the first home visit. No JS leaves the page alone. */
+/* Loading screen, first visit only. The script in BootScreen.tsx turns it on, so
+   without JS the page just loads normally. */
 .boot, .boot-name, .boot-count { display: none; }
 html[data-boot="loading"] .v2-hero-image { animation-play-state: paused; }
 
-/* Inside the fixed header so its own compass and wordmark can sit above us. */
+/* Lives in the header so the header's own compass and name can sit on top of it. */
 html[data-boot] .boot {
   position: absolute;
   z-index: 100;
@@ -36,13 +37,13 @@ html[data-boot]:not([data-boot="loading"]) .boot { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   html[data-boot] .v2-header {
     container-type: inline-size;
-    --boot-line: calc(51dvh - env(safe-area-inset-top, 0px));
+    --boot-line: calc(51dvh - var(--bar-top));
     --rise: 1510ms cubic-bezier(.46, 0, .27, 1) 170ms;
   }
   html[data-boot] :is(.v2-compass, .v2-brand-name) { z-index: 101; pointer-events: none; }
   html[data-boot="loading"] .v2-brand-name {
-    /* Measure from the start of the shell, past the logo and its gap. */
-    translate: calc(min(50cqw - var(--v2-gutter), var(--header-width) / 2) - var(--logo-size) - var(--logo-gap) - 50%)
+    /* Puts the name in the middle of the screen, starting from where it sits next to the logo. */
+    translate: calc(min(50cqw - var(--safe-gutter), var(--header-width) / 2) - var(--logo-size) - var(--logo-gap) - 50%)
       calc(var(--boot-line) - var(--v2-nav-height) / 2 - clamp(56px, 7vw, 70px));
     transform: scale(2.8);
   }
@@ -54,7 +55,7 @@ html[data-boot]:not([data-boot="loading"]) .boot { pointer-events: none; }
     transform: scale(1.68);
   }
 
-  /* A single band of light through the ticks, with a faint reflection below. */
+  /* Red glow that follows the arrow. */
   html[data-boot] :is(.v2-compass, .v2-compass-ticks)::before,
   html[data-boot] .v2-compass::after {
     transform: translateX(var(--sway, 0%));
@@ -74,7 +75,7 @@ html[data-boot]:not([data-boot="loading"]) .boot { pointer-events: none; }
   html[data-boot] .v2-compass::after { transition: none; }
   html[data-boot="loading"] .v2-compass::after { translate: 0 13px; }
 
-  /* Pull in first, then lift. The scale and wordmark share the same flight. */
+  /* Shrink first, then go up. Compass and name move together. */
   html[data-boot="docking"] :is(.v2-compass, .v2-brand-name) {
     translate: 0 0;
     transform: scale(1);
@@ -95,7 +96,7 @@ html[data-boot]:not([data-boot="loading"]) .boot { pointer-events: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .boot-name, .boot-count { display: block; position: absolute; inset-inline: 0; }
-  .boot-name { bottom: 51%; font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 730; line-height: 1; letter-spacing: -.045em; }
+  .boot-name { bottom: 51%; width: min(80vw, clamp(11rem, 19vw, 16rem)); margin-inline: auto; }
   .boot-count { top: 51%; color: var(--v2-muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
   html[data-boot="docking"] .boot { opacity: 0; transition: opacity 240ms ease-out; }
 }

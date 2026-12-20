@@ -9,7 +9,7 @@
 .workbench aside .bench-tools { margin-top:10px; }
 .bench-tools button,.bench-tools select,.bench-editor input { display:inline-flex; align-items:center; gap:6px; background:var(--v2-subtle); color:var(--v2-ink); font-size:.86rem; min-height:38px; padding:7px 10px; font-weight:590; border-radius:10px; }
 .bench-tools button[aria-pressed=true] { background:var(--v2-ink); color:var(--v2-base); }
-.bench-tools button:hover { box-shadow:0 0 0 1px var(--v2-muted); }
+@media (hover: hover) { .bench-tools button:hover { box-shadow:0 0 0 1px var(--v2-muted); } }
 .bench-tools button:disabled { opacity:.45; }
 .bench-tools select { margin-left:auto; }
 .bench-editor { min-width:0; }
@@ -26,7 +26,7 @@
 .part.Door,.part.Gate { border-color:#efb768; }
 .part.ghost { display:none; border-color:#80e4cd; }
 .bench-grid button:focus-visible .ghost { display:block; }
-/* Touch screens keep :hover after a tap, which would leave a ghost piece behind. */
+/* Phones keep :hover after a tap, which leaves a ghost piece behind. */
 @media (hover:hover) {
   .bench-grid button:hover { background:#7ac7b454; }
   .bench-grid button:hover .ghost { display:block; }

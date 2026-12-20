@@ -44,7 +44,7 @@ function QuestGuide({ quest, initiallyOpen, done, toggleStep }: GuideProps) {
           <ChevronDown size={20} aria-hidden="true" />
         </button>
       </h3>
-      <div id={quest.slug + '-details'} className="atlas-guide-content" hidden={!open}>
+      <div id={quest.slug + '-details'} className="atlas-guide-content" hidden={!open} inert={!open}>
         <p>{quest.summary}</p>
         <div className="atlas-guide-progress">
           <h4>Objectives</h4>

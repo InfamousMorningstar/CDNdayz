@@ -35,8 +35,8 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
-  // Outlives the brief "Copied" tick, so there is time to switch to the launcher.
-  const [joinHelpId, setJoinHelpId] = useState<string | null>(null);
+  // Stays up longer than "Copied" so you have time to switch to the launcher.
+  const [joinHelp, setJoinHelp] = useState<{ id: string; open: boolean } | null>(null);
   const [announcement, setAnnouncement] = useState({ message: '', revision: 0 });
   const requestInProgress = useRef(false);
   const initialMapApplied = useRef(false);
@@ -58,7 +58,7 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
         setFavoriteIds(value.filter((id): id is string => typeof id === 'string'));
       }
     } catch {
-      // Favorites still work for this visit when storage is unavailable.
+      // Storage is blocked. Favorites still work until you leave.
     }
     return () => clearTimeout(copyTimer.current);
   }, []);
@@ -87,7 +87,7 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
     try {
       localStorage.setItem(favoriteKey, JSON.stringify(next));
     } catch {
-      // Favorites still work for this visit.
+      // Same here, they just won't be saved.
     }
   }
 
@@ -96,7 +96,7 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
       setAnnouncement((previous) => ({ message, revision: previous.revision + 1 }));
     }
 
-    setJoinHelpId(id);
+    setJoinHelp({ id, open: true });
     try {
       await navigator.clipboard.writeText(address);
       clearTimeout(copyTimer.current);
@@ -251,11 +251,11 @@ export function ServerList({ preview = false }: { preview?: boolean }) {
                     </button>
                   )}
                 </div>
-                {joinHelpId === server.id && (
-                  <section className="join-help" aria-label={'How to join ' + server.name}>
+                {joinHelp?.id === server.id && (
+                  <section className="join-help" hidden={!joinHelp.open} inert={!joinHelp.open} aria-label={'How to join ' + server.name}>
                     <div>
                       <strong>How to join</strong>
-                      <button type="button" className="v2-icon-button" onClick={() => setJoinHelpId(null)} aria-label="Close joining steps"><X size={17} aria-hidden="true" /></button>
+                      <button type="button" className="v2-icon-button" onClick={() => setJoinHelp({ id: server.id, open: false })} aria-label="Close joining steps"><X size={17} aria-hidden="true" /></button>
                     </div>
                     {copyFailedId === server.id && <p>Your browser blocked copying. Select <code>{server.address}</code> and copy it yourself.</p>}
                     <ol>

@@ -53,7 +53,7 @@
   min-height: 44px;
 }
 
-.onboarding-start:hover, .onboarding-text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (hover: hover) { .onboarding-start:hover, .onboarding-text-link:hover { text-decoration: underline; text-underline-offset: 4px; } }
 
 .onboarding-photo {
   position: relative;
@@ -107,7 +107,7 @@
   background: var(--v2-ink);
 }
 
-.onboarding-action:hover { background: var(--guide-green); }
+@media (hover: hover) { .onboarding-action:hover { background: var(--guide-green); } }
 .onboarding-journey {
   display: grid;
   grid-template-columns: minmax(170px, .32fr) minmax(0, 1fr);
@@ -130,7 +130,7 @@
   font-weight: 640;
 }
 
-.onboarding-stage-index a:hover { color: var(--guide-green); }
+@media (hover: hover) { .onboarding-stage-index a:hover { color: var(--guide-green); } }
 .onboarding-stage-index svg { flex: 0 0 auto; }
 .onboarding-stages { display: grid; }
 

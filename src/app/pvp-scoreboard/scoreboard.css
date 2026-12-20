@@ -1,7 +1,6 @@
 .pvp-page {
   --pvp-accent: #243ebd;
   --pvp-tint: #eef1ff;
-  padding-top: var(--v2-nav-height);
   padding-bottom: clamp(64px, 9vw, 118px);
   background: var(--v2-base);
   color: var(--v2-ink);
@@ -9,6 +8,7 @@
 .dark .pvp-page { --pvp-accent: #aabaff; --pvp-tint: #222c53; }
 .pvp-hero {
   overflow: hidden;
+  padding-top: calc(var(--v2-nav-height) + env(safe-area-inset-top, 0px));
   background: radial-gradient(ellipse at 84% 110%, #7d70ff 1%, transparent 54%), linear-gradient(105deg, #15246f 5%, #202d95 49%, #3849c3);
   color: #fff;
 }
@@ -92,7 +92,7 @@
   white-space: nowrap;
 }
 .pvp-control-group button[aria-pressed='true'] { border-color: var(--v2-line); background: var(--v2-surface); color: var(--pvp-accent); box-shadow: 0 2px 4px #10144710; }
-.pvp-control-group button:hover { color: var(--pvp-accent); }
+@media (hover: hover) { .pvp-control-group button:hover { color: var(--pvp-accent); } }
 
 .pvp-table-viewport { overflow-x: auto; min-width: 0; }
 .pvp-table { width: 100%; min-width: 700px; font-size: .79rem; font-variant-numeric: tabular-nums; }
@@ -103,9 +103,10 @@
 .pvp-table :is(th,td):last-child { padding-right: 13px; }
 .pvp-table th { color: var(--v2-muted); font-size: .72rem; font-weight: 650; }
 .pvp-table th button { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; }
-.pvp-table th[aria-sort], .pvp-table th button:hover { color: var(--pvp-accent); }
+.pvp-table th[aria-sort] { color: var(--pvp-accent); }
+@media (hover: hover) { .pvp-table th button:hover { color: var(--pvp-accent); } }
 .pvp-table tbody tr { border-top: 1px solid var(--v2-line); }
-.pvp-table tbody tr:hover { background: var(--v2-base); }
+@media (hover: hover) { .pvp-table tbody tr:hover { background: var(--v2-base); } }
 .pvp-table td.pvp-empty { padding: 38px 13px; text-align: center; color: var(--v2-muted); white-space: normal; }
 .pvp-table small { color: var(--v2-muted); }
 .pvp-rank { display: inline-grid; place-items: center; min-width: 27px; min-height: 27px; font-weight: 750; color: var(--v2-muted); font-variant-numeric: tabular-nums; }

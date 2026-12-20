@@ -169,7 +169,7 @@ function ModInventoryRow({ record, open, onToggle }: { record: ServerModRecord; 
         </p>
       )}
 
-      <div className="mod-record-details" id={panelId} hidden={!open}>
+      <div className="mod-record-details" id={panelId} hidden={!open} inert={!open}>
         <h4>All mods</h4>
         {record.mods.length === 0 ? <p>No mod list returned for this server.</p> : (
           <ul className="mod-record-workshop">

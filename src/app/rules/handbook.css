@@ -106,11 +106,11 @@
 }
 
 .handbook-chapters button svg, .handbook-nav-link svg { flex-shrink: 0; }
-.handbook-chapters button:hover, .handbook-nav-link:hover { background: var(--v2-subtle); }
+@media (hover: hover) { .handbook-chapters button:hover, .handbook-nav-link:hover { background: var(--v2-subtle); } }
 .handbook-chapters button[aria-pressed="true"] { color: var(--book-tone); background: var(--book-wash); }
 .handbook-section-links { margin-block: 15px; margin-left: 13px; padding-left: 11px; border-left: 1px solid var(--v2-line); }
 .handbook-section-links a { display: flex; align-items: center; min-height: 34px; padding: 3px 4px; color: var(--v2-muted); font-size: .86rem; }
-.handbook-section-links a:hover { color: var(--book-tone); text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .handbook-section-links a:hover { color: var(--book-tone); text-decoration: underline; text-underline-offset: 3px; } }
 .handbook-nav-link { color: var(--book-tone); }
 .handbook-reading { min-width: 0; }
 

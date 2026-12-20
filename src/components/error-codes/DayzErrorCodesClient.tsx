@@ -66,7 +66,7 @@ export function DayzErrorCodesClient() {
       </header>
 
       <div className="error-workspace">
-        <section className="error-results" aria-label="Error code results">
+        <section id="error-results" className="error-results" aria-label="Error code results">
           <p className="error-results-total" role="status">{count} {count === 1 ? 'matching code' : 'matching codes'}</p>
           {groupedEntries.length === 0 ? (
             <div className="error-empty">

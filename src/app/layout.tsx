@@ -3,16 +3,16 @@ import './globals.css'
 import './v2.css'
 import './worlds.css'
 import { Navbar } from '@/components/layout/Navbar'
+import { MainContent } from '@/components/layout/MainContent'
 import { Footer } from '@/components/layout/Footer'
 import { EasterEggs } from '@/components/layout/EasterEggs'
 import { ThemeProvider } from '@/components/layout/ThemeProvider'
 import { Analytics } from "@vercel/analytics/react"
 import { DISCORD_INVITE_URL } from '@/lib/links'
 
-// Each page sets its own `alternates.canonical`; a canonical here would be
-// inherited by every route and fold them all into the homepage.
-// Icons and the share image come from app/icon.png, app/apple-icon.png and
-// app/opengraph-image.tsx.
+// Don't set a canonical here. Every page would get it and Google would think
+// they're all the homepage. Icons and the share image come from app/icon.png,
+// app/apple-icon.png and app/opengraph-image.tsx.
 export const metadata: Metadata = {
   title: {
     default: 'CDN DayZ | Community Servers',
@@ -81,9 +81,7 @@ export default function RootLayout({
           </a>
           <div className="relative flex min-h-screen flex-col">
             <Navbar />
-            <main id="main-content" className="flex-1 relative z-10">
-              {children}
-            </main>
+            <MainContent>{children}</MainContent>
             <Footer />
             <EasterEggs />
           </div>

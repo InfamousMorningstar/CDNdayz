@@ -2,12 +2,12 @@
   --store-accent: #39309a;
   --store-panel: #f5f3ff;
   --store-primary: #3b318d;
-  padding: var(--v2-nav-height) 0 clamp(66px, 8vw, 110px);
+  padding-bottom: clamp(66px, 8vw, 110px);
   color: var(--v2-ink);
   background: var(--v2-base);
 }
 .dark .store-page { --store-accent: #c8c0ff; --store-panel: #25213d; --store-primary: #5645bb; }
-.store-hero { overflow: hidden; color: #22194f; background: radial-gradient(ellipse at 50% 10%, #fefbff 0%, #f0ebffb0 46%, transparent 73%), #eae5fd; }
+.store-hero { overflow: hidden; padding-top: calc(var(--v2-nav-height) + env(safe-area-inset-top, 0px)); color: #22194f; background: radial-gradient(ellipse at 50% 10%, #fefbff 0%, #f0ebffb0 46%, transparent 73%), #eae5fd; }
 .store-hero-grid {
   position: relative;
   display: grid;
@@ -22,14 +22,16 @@
 .store-actions { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 18px; }
 .store-button { display: inline-flex; width: fit-content; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 9px 15px; border: 1px solid transparent; border-radius: 999px; font-size: .875rem; font-weight: 670; }
 .store-button-primary { color: #fff; background: var(--store-primary); }
-.store-button-primary:hover { background: #2e246f; }
 .store-button-secondary { color: var(--store-accent); border-color: var(--v2-line); background: var(--v2-surface); }
-.store-button-secondary:hover { border-color: var(--store-accent); }
 .store-hero .store-button-primary { background: #3b318d; }
-.store-hero .store-button-primary:hover { background: #2e246f; }
 .store-hero .store-button-secondary { border-color: #a5a0c3; color: #3b318d; background: #faf8ff5c; }
-.store-hero .store-button-secondary:hover { background: #faf8ff; }
 
+@media (hover: hover) {
+  .store-button-primary:hover { background: #2e246f; }
+  .store-button-secondary:hover { border-color: var(--store-accent); }
+  .store-hero .store-button-primary:hover { background: #2e246f; }
+  .store-hero .store-button-secondary:hover { background: #faf8ff; }
+}
 .store-case-scene { position: relative; grid-row: 1; display: grid; place-items: center; width: min(100%, 490px); min-height: clamp(195px, 23vw, 272px); perspective: 1050px; }
 .store-case-scene::before {
   position: absolute;
@@ -141,7 +143,7 @@
 .store-steps li { padding-left: 6px; }
 .store-steps li::marker { color: var(--store-accent); font-weight: 730; }
 .store-body :is(.store-steps,.store-policy-list) a { color: var(--store-accent); font-weight: 650; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--store-accent) 43%, transparent); text-underline-offset: 3px; }
-.store-body :is(.store-steps,.store-policy-list) a:hover { text-decoration-color: currentColor; }
+@media (hover: hover) { .store-body :is(.store-steps,.store-policy-list) a:hover { text-decoration-color: currentColor; } }
 .store-information { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px clamp(24px, 6vw, 86px); }
 .store-policy-list { margin-top: 18px; border-top: 1px solid var(--v2-line); }
 .store-policy-list > div { padding: 13px 0; border-bottom: 1px solid var(--v2-line); }

@@ -22,7 +22,7 @@
 .si-tools [role=group] { padding: 4px; display: flex; }
 .si button { cursor: pointer; }
 .si-tools button { flex: 1; min-width: 50px; min-height: 36px; font-size: 13px; font-weight: 600; color: var(--v2-muted); border-radius: 10px; }
-.si button:hover { background: var(--v2-subtle); color: var(--v2-ink); }
+@media (hover: hover) { .si button:hover { background: var(--v2-subtle); color: var(--v2-ink); } }
 .si-tools button[aria-pressed=true] { background: var(--v2-ink); color: var(--v2-base); }
 .si-card, .si-lower section, .si-tooltip { background: var(--v2-surface); border: 1px solid var(--v2-line); padding: var(--si-pad); border-radius: 24px; min-width: 0; }
 .si-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 26px 0 8px; }
@@ -46,7 +46,7 @@
 .si-day { display: contents; }
 .si-grid small { font-size: 11px; line-height: 22px; }
 .si-day span { border-radius: 3px; }
-.si-day span:hover { outline: 1px solid var(--v2-ink); }
+@media (hover: hover) { .si-day span:hover { outline: 1px solid var(--v2-ink); } }
 .si-patterns h3:not(:first-child) { margin-top: 36px; }
 .si-outlook { display: flex; justify-content: space-between; padding: 12px 0; }
 .si-outlook strong { display: block; font-size: 21px; font-weight: 550; }

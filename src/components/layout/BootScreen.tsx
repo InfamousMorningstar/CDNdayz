@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from 'react';
+import { Wordmark } from './Wordmark';
 import './boot.css';
 
-/** Long enough for a good swing, even when every image is already cached. */
+/** Seconds. Long enough for one good swing even if everything is cached. */
 const SWAY = 1.54;
 const SETTLE = 0.95;
 
-// Runs while the page is parsed, so the first paint is already this screen and
-// it can be skipped, or time out, before the app has started. Once per visit.
-// Client-side navigation does not run inline scripts, so returning home never
-// replays it. "docking" is the compass travelling up to its place in the header.
+// Runs before React so the screen is there straight away, and so you can skip it or
+// it can time out even if React is slow. Only once per visit.
+// "docking" is when the compass moves up into the header.
 const START = `(function(){
   const root = document.documentElement;
   try {
@@ -54,7 +54,7 @@ const START = `(function(){
   window.addEventListener('cdn-boot-ready', dock, on);
 })()`;
 
-/** Resolves once the image can be painted, or has failed. */
+/** Done when the image is ready to show, or broken. Either way we stop waiting. */
 function settled(image: HTMLImageElement) {
   if (image.complete) return image.decode().catch(() => {});
   return new Promise<void>(resolve => {
@@ -63,16 +63,14 @@ function settled(image: HTMLImageElement) {
   });
 }
 
-/** Where the marker is `t` seconds in, as a percentage of the scale either side
-    of the centre. It is worked out from the start each time, so the motion is
-    the same at any frame rate. Its speed never jumps, when an image arrives or
-    when the centre finally catches it at `dock`. */
+/** Where the arrow is after `t` seconds, in % left or right of the middle.
+    Worked out from scratch every frame so it looks the same at 60 or 240 fps. */
 function needle(t: number, dock: number, arrivals: number[], total: number) {
   const swaying = Math.min(t, dock);
   const caught = t - swaying;
   const w = 2 * Math.PI / 1.9;
 
-  // Wide swings to begin with. Each image that arrives pulls them in a little.
+  // Starts with big swings, and every image that loads makes them a bit smaller.
   let reach = 0;
   let reachSpeed = 0;
   function pull(amount: number, age: number, rate: number) {
@@ -86,15 +84,15 @@ function needle(t: number, dock: number, arrivals: number[], total: number) {
   const x = reach * Math.sin(w * swaying);
   const speed = reachSpeed * Math.sin(w * swaying) + reach * w * Math.cos(w * swaying);
 
-  // A damped spring takes over at exactly that position and speed.
+  // Now a spring pulls it to the middle, starting at the same spot and speed so there's no jump.
   const u = Math.min(1, caught / SETTLE);
   const taper = (1 - u) ** 2 * (1 + 2 * u);
   const phase = 6 * caught;
   return taper * Math.exp(-4 * caught) * (x * Math.cos(phase) + (4 * x + speed) / 6 * Math.sin(phase));
 }
 
-/** The header's compass hunts for its bearing at the centre of the screen while
-    the homepage images load, then travels up to its place. */
+/** Loading screen. The compass from the header swings around in the middle while
+    the homepage images load, then goes back up to the header. */
 export function BootScreen() {
   const count = useRef<HTMLParagraphElement>(null);
 
@@ -108,8 +106,7 @@ export function BootScreen() {
     let stopped = false;
 
     function start() {
-      // Below-the-fold images are lazy. Fetch them all now, while the screen is
-      // up, and count an image used twice only once.
+      // Load everything now so nothing pops in later. Same image twice counts once.
       const images = new Map<string, Promise<void>[]>();
       for (const image of document.images) {
         image.loading = 'eager';
@@ -157,9 +154,9 @@ export function BootScreen() {
       <script dangerouslySetInnerHTML={{ __html: START }} />
       <div className="boot">
         <p className="sr-only" role="status">Loading CDN DayZ. Press any key to skip.</p>
-        <p className="boot-name" aria-hidden="true">CDN DayZ</p>
+        <p className="boot-name" aria-hidden="true"><Wordmark /></p>
         <p ref={count} className="boot-count" aria-hidden="true" />
-        {/* The inline script listens for the click, so this works before React does. */}
+        {/* No onClick, the script above handles it. */}
         <button type="button" className="boot-skip">Skip</button>
       </div>
     </>
