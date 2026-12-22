@@ -45,6 +45,9 @@
 .trail-start h1 { padding-bottom: .08em; max-width: min(100%, 860px); font-size: clamp(4rem, 12vw, 10.5rem); font-weight: 850; line-height: .84; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .trail-season { margin-top: .5em; font-size: clamp(1.7rem, 3.2vw, 2.7rem); font-weight: 650; line-height: 1; color: var(--glow); }
 .trail-lead { margin-top: 30px; font-size: clamp(1.05rem, 1.4vw, 1.25rem); line-height: 1.6; color: var(--soft); }
+.trail-beta { margin-top: 18px; line-height: 1.6; color: var(--soft); }
+.trail-beta strong { margin-right: 6px; padding: 3px 10px; border: 1px solid var(--glow); border-radius: 999px; font-size: .85rem; color: var(--glow); }
+.trail-beta a { color: white; text-decoration: underline; text-underline-offset: 3px; }
 .trail-wait { display: flex; gap: 12px; align-items: center; color: var(--soft); }
 .trail-note { margin-top: 20px; color: var(--glow); }
 

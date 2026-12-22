@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, LoaderCircle } from 'lucide-react';
 import type { Land } from './hills';
 import { Terrain } from './Terrain';
+import { Beta } from './Beta';
 import { Rewind } from './Rewind';
 import { Settings } from './Settings';
 import type { Profile as Player, Season } from './words';
@@ -113,6 +114,7 @@ export function Profile() {
               {state === 'out' ? (
                 <>
                   <p className="trail-lead">Every day you play raises a hill. Every death leaves a mark. Sign in and walk back through it: how you died, what you shot, and what kind of survivor you turned out to be.</p>
+                  <Beta />
                   <a className="trail-button" href="/api/steam/login">Sign in with Steam <ArrowUpRight size={20} aria-hidden="true" /></a>
                   {note && <p className="trail-note" role="status">{note}</p>}
                 </>

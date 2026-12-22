@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Pause, Play, RotateCcw } from 'lucide-react';
+import { Beta } from './Beta';
 import { saveCard } from './card';
 import {
   axes, causes, clock, day, deathLine, hits, localHours, momentLine, oclock, seasonName, serverName, some,
@@ -142,6 +143,7 @@ export function Rewind({ season, name, pick }: { season: Season; name: string | 
       <div ref={root} className="trail-start">
         <h1>{name ?? 'Your season'}</h1>
         <p className="trail-lead">Nothing on the map for {title} yet. Play a session on any CDN server and your first hill shows up within the hour.</p>
+        <Beta />
         {seasons}
       </div>
     );
@@ -153,6 +155,7 @@ export function Rewind({ season, name, pick }: { season: Season; name: string | 
         <h1>{name ?? 'Your season'}</h1>
         <p className="trail-season">{title}{season.inProgress && ', so far'}</p>
         <p className="trail-lead">Each hill is a day you played. The red lights are where you died.</p>
+        <Beta />
         {seasons}
       </section>
 
