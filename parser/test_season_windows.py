@@ -5,7 +5,7 @@ import unittest
 
 from season_windows import add, flush
 
-START = int(datetime(2026, 3, 1, tzinfo=timezone.utc).timestamp()) * 1000
+START = int(datetime(2026, 4, 1, tzinfo=timezone.utc).timestamp()) * 1000
 A = 'A' * 43 + '='
 
 

@@ -1,8 +1,8 @@
 {
-  "season": "2026-winter",
-  "start": 1796083200000,
-  "end": 1803859200000,
-  "expires": 1838160000000,
+  "season": "2026-autumn",
+  "start": 1790812800000,
+  "end": 1798761600000,
+  "expires": 1832976000000,
   "inProgress": true,
   "empty": true,
   "seasons": [],

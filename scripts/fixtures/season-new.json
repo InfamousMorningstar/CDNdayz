@@ -1,15 +1,15 @@
 {
-  "season": "2026-winter",
-  "start": 1796083200000,
-  "end": 1803859200000,
-  "expires": 1838160000000,
+  "season": "2026-autumn",
+  "start": 1790812800000,
+  "end": 1798761600000,
+  "expires": 1832976000000,
   "inProgress": true,
   "empty": false,
   "seasons": [
-    "2026-winter"
+    "2026-autumn"
   ],
-  "since": 1799701200000,
-  "last": 1799701587000,
+  "since": 1794430800000,
+  "last": 1794431187000,
   "totals": {
     "seconds": 387,
     "days": 1,
@@ -55,7 +55,7 @@
   ],
   "calendar": [
     {
-      "day": "2027-01-11",
+      "day": "2026-11-11",
       "seconds": 387,
       "kills": 0,
       "deaths": 0
@@ -63,7 +63,7 @@
   ],
   "streak": {
     "longest": 1,
-    "end": "2027-01-11",
+    "end": "2026-11-11",
     "current": 0
   },
   "worstDay": null,
@@ -108,19 +108,19 @@
   "firstKill": null,
   "longestRecovery": null,
   "best": {
-    "at": 1799701587000,
+    "at": 1794431187000,
     "seconds": 387,
     "kills": 0,
     "deaths": 0
   },
   "longestSession": {
-    "at": 1799701587000,
+    "at": 1794431187000,
     "seconds": 387,
     "kills": 0,
     "deaths": 0
   },
   "first": {
-    "connect": 1799701200000
+    "connect": 1794430800000
   },
   "style": {
     "style": null,
@@ -136,7 +136,7 @@
   "moments": [
     {
       "type": "firstConnect",
-      "at": 1799701200000,
+      "at": 1794430800000,
       "facts": {}
     }
   ],

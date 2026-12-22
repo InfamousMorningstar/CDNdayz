@@ -1,16 +1,16 @@
 {
-  "season": "2026-winter",
-  "start": 1796083200000,
-  "end": 1803859200000,
-  "expires": 1838160000000,
+  "season": "2026-autumn",
+  "start": 1790812800000,
+  "end": 1798761600000,
+  "expires": 1832976000000,
   "inProgress": true,
   "empty": false,
   "seasons": [
-    "2026-winter",
-    "2026-autumn"
+    "2026-autumn",
+    "2026-summer"
   ],
-  "since": 1796180400000,
-  "last": 1799861537000,
+  "since": 1790910000000,
+  "last": 1794591137000,
   "totals": {
     "seconds": 203707,
     "days": 23,
@@ -56,139 +56,139 @@
   ],
   "calendar": [
     {
-      "day": "2026-12-02",
+      "day": "2026-10-02",
       "seconds": 4900,
       "kills": 1,
       "deaths": 1
     },
     {
-      "day": "2026-12-04",
+      "day": "2026-10-04",
       "seconds": 6197,
       "kills": 2,
       "deaths": 1
     },
     {
-      "day": "2026-12-06",
+      "day": "2026-10-06",
       "seconds": 7494,
       "kills": 3,
       "deaths": 1
     },
     {
-      "day": "2026-12-07",
+      "day": "2026-10-07",
       "seconds": 7200,
       "kills": 4,
       "deaths": 2
     },
     {
-      "day": "2026-12-08",
+      "day": "2026-10-08",
       "seconds": 11679,
       "kills": 5,
       "deaths": 1
     },
     {
-      "day": "2026-12-09",
+      "day": "2026-10-09",
       "seconds": 11385,
       "kills": 6,
       "deaths": 1
     },
     {
-      "day": "2026-12-11",
+      "day": "2026-10-11",
       "seconds": 12682,
       "kills": 1,
       "deaths": 1
     },
     {
-      "day": "2026-12-12",
+      "day": "2026-10-12",
       "seconds": 13979,
       "kills": 2,
       "deaths": 1
     },
     {
-      "day": "2026-12-16",
+      "day": "2026-10-16",
       "seconds": 5576,
       "kills": 3,
       "deaths": 0
     },
     {
-      "day": "2026-12-19",
+      "day": "2026-10-19",
       "seconds": 6873,
       "kills": 4,
       "deaths": 0
     },
     {
-      "day": "2026-12-21",
+      "day": "2026-10-21",
       "seconds": 8170,
       "kills": 5,
       "deaths": 0
     },
     {
-      "day": "2026-12-24",
+      "day": "2026-10-24",
       "seconds": 9467,
       "kills": 6,
       "deaths": 1
     },
     {
-      "day": "2026-12-25",
+      "day": "2026-10-25",
       "seconds": 10764,
       "kills": 1,
       "deaths": 1
     },
     {
-      "day": "2026-12-27",
+      "day": "2026-10-27",
       "seconds": 7200,
       "kills": 2,
       "deaths": 1
     },
     {
-      "day": "2026-12-28",
+      "day": "2026-10-28",
       "seconds": 4861,
       "kills": 0,
       "deaths": 0
     },
     {
-      "day": "2026-12-30",
+      "day": "2026-10-30",
       "seconds": 13358,
       "kills": 3,
       "deaths": 2
     },
     {
-      "day": "2027-01-02",
+      "day": "2026-11-02",
       "seconds": 4955,
       "kills": 4,
       "deaths": 1
     },
     {
-      "day": "2027-01-03",
+      "day": "2026-11-03",
       "seconds": 6252,
       "kills": 5,
       "deaths": 1
     },
     {
-      "day": "2027-01-05",
+      "day": "2026-11-05",
       "seconds": 7549,
       "kills": 6,
       "deaths": 1
     },
     {
-      "day": "2027-01-07",
+      "day": "2026-11-07",
       "seconds": 7200,
       "kills": 1,
       "deaths": 1
     },
     {
-      "day": "2027-01-08",
+      "day": "2026-11-08",
       "seconds": 11789,
       "kills": 2,
       "deaths": 0
     },
     {
-      "day": "2027-01-09",
+      "day": "2026-11-09",
       "seconds": 11440,
       "kills": 3,
       "deaths": 0
     },
     {
-      "day": "2027-01-13",
+      "day": "2026-11-13",
       "seconds": 12737,
       "kills": 4,
       "deaths": 0
@@ -196,11 +196,11 @@
   ],
   "streak": {
     "longest": 4,
-    "end": "2026-12-09",
+    "end": "2026-10-09",
     "current": 0
   },
   "worstDay": {
-    "day": "2026-12-07",
+    "day": "2026-10-07",
     "deaths": 2
   },
   "servers": [
@@ -254,7 +254,7 @@
   },
   "examples": {
     "infected": {
-      "at": 1796183562000,
+      "at": 1790913162000,
       "cause": "infected",
       "zone": "Torso",
       "ammo": "MeleeSoldierInfected",
@@ -263,19 +263,19 @@
       "assistAnimal": "Wolf"
     },
     "suicide": {
-      "at": 1796395960000,
+      "at": 1791125560000,
       "cause": "suicide",
       "evidence": "explicit"
     },
     "player": {
-      "at": 1796590360000,
+      "at": 1791319960000,
       "cause": "player",
       "weapon": "M70 Tundra",
       "distance": 432.7,
       "evidence": "explicit"
     },
     "animal": {
-      "at": 1796683961000,
+      "at": 1791413561000,
       "cause": "animal",
       "animal": "Huffys Cocaine Bear T1",
       "zone": "Head",
@@ -283,17 +283,17 @@
       "evidence": "fatalHit"
     },
     "bleeding": {
-      "at": 1796684021000,
+      "at": 1791413621000,
       "cause": "bleeding",
       "evidence": "stats"
     },
     "dehydration": {
-      "at": 1796748760000,
+      "at": 1791478360000,
       "cause": "dehydration",
       "evidence": "stats"
     },
     "ai": {
-      "at": 1796788360000,
+      "at": 1791517960000,
       "cause": "ai",
       "faction": "Bandits",
       "weapon": "KA-M",
@@ -301,12 +301,12 @@
       "evidence": "explicit"
     },
     "respawn": {
-      "at": 1797000761000,
+      "at": 1791730361000,
       "cause": "respawn",
       "evidence": "explicit"
     },
     "fall": {
-      "at": 1797108761000,
+      "at": 1791838361000,
       "cause": "fall",
       "zone": "other",
       "ammo": "FallDamageHealth",
@@ -359,7 +359,7 @@
     "longest": 603.8
   },
   "longestShot": {
-    "at": 1797697740000,
+    "at": 1792427340000,
     "target": "ai",
     "weapon": "M24",
     "headshot": true,
@@ -379,15 +379,15 @@
     "Base": 8
   },
   "longestLife": {
-    "at": 1796183562000,
+    "at": 1790913162000,
     "seconds": 3162
   },
   "shortestLife": {
-    "at": 1796684021000,
+    "at": 1791413621000,
     "seconds": 21
   },
   "firstKill": {
-    "at": 1796181000000,
+    "at": 1790910600000,
     "target": "ai",
     "weapon": "M24",
     "headshot": true,
@@ -395,29 +395,29 @@
     "faction": "Bandits"
   },
   "longestRecovery": {
-    "at": 1796183300000,
+    "at": 1790912900000,
     "seconds": 19
   },
   "best": {
-    "at": 1796796585000,
+    "at": 1791526185000,
     "seconds": 11385,
     "kills": 6,
     "deaths": 1
   },
   "longestSession": {
-    "at": 1797119579000,
+    "at": 1791849179000,
     "seconds": 13979,
     "kills": 2,
     "deaths": 1
   },
   "first": {
-    "connect": 1796180400000,
-    "kill": 1796181000000,
-    "ko": 1796183281000,
-    "recover": 1796183300000,
-    "placed": 1796183400000,
-    "built": 1796183420000,
-    "death": 1796183562000
+    "connect": 1790910000000,
+    "kill": 1790910600000,
+    "ko": 1790912881000,
+    "recover": 1790912900000,
+    "placed": 1790913000000,
+    "built": 1790913020000,
+    "death": 1790913162000
   },
   "style": {
     "style": "ridge-runner",
@@ -442,14 +442,14 @@
   "moments": [
     {
       "type": "firstConnect",
-      "at": 1796180400000,
+      "at": 1790910000000,
       "facts": {}
     },
     {
       "type": "firstKill",
-      "at": 1796181000000,
+      "at": 1790910600000,
       "facts": {
-        "at": 1796181000000,
+        "at": 1790910600000,
         "target": "ai",
         "weapon": "M24",
         "headshot": true,
@@ -459,22 +459,22 @@
     },
     {
       "type": "longestRecovery",
-      "at": 1796183300000,
+      "at": 1790912900000,
       "facts": {
-        "at": 1796183300000,
+        "at": 1790912900000,
         "seconds": 19
       }
     },
     {
       "type": "firstBuild",
-      "at": 1796183420000,
+      "at": 1790913020000,
       "facts": {}
     },
     {
       "type": "assistedDeath",
-      "at": 1796183562000,
+      "at": 1790913162000,
       "facts": {
-        "at": 1796183562000,
+        "at": 1790913162000,
         "cause": "infected",
         "zone": "Torso",
         "ammo": "MeleeSoldierInfected",
@@ -485,17 +485,17 @@
     },
     {
       "type": "shortestLife",
-      "at": 1796684021000,
+      "at": 1791413621000,
       "facts": {
-        "at": 1796684021000,
+        "at": 1791413621000,
         "seconds": 21
       }
     },
     {
       "type": "bestSession",
-      "at": 1796796585000,
+      "at": 1791526185000,
       "facts": {
-        "at": 1796796585000,
+        "at": 1791526185000,
         "seconds": 11385,
         "kills": 6,
         "deaths": 1
@@ -503,9 +503,9 @@
     },
     {
       "type": "longestShot",
-      "at": 1797697740000,
+      "at": 1792427340000,
       "facts": {
-        "at": 1797697740000,
+        "at": 1792427340000,
         "target": "ai",
         "weapon": "M24",
         "headshot": true,
@@ -519,7 +519,7 @@
     "kills": 90
   },
   "change": {
-    "season": "2026-autumn",
+    "season": "2026-summer",
     "seconds": 122615,
     "days": 13,
     "sessions": 13,

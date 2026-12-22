@@ -318,6 +318,6 @@ class ReplayTest(unittest.TestCase):
         with patch('parser.time.time', return_value=MIDNIGHT + 60):
             feed.flush()
         self.assertEqual(len(self.rows(agent)), 1)
-        with patch('parser.time.time', return_value=1806537600):
+        with patch('parser.time.time', return_value=1809129600):
             feed.flush()
         self.assertFalse(self.rows(agent))

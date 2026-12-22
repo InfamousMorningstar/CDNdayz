@@ -28,15 +28,15 @@ const row = { playerId, source: ts, bucket: ts, ts, last: ts + 60000,
 const batch = (event = row) => ({ serverId: 'namalsk', events: [event] });
 const parse = (input) => parseSeasonBatch(JSON.stringify(input), now);
 
-test('winter uses its December year, including leap day and the exact expiry boundary', () => {
-  for (const [day, key] of [['2024-02-29', '2023-winter'], ['2024-03-01', '2024-spring'],
-    ['2024-05-31', '2024-spring'], ['2024-06-01', '2024-summer'], ['2024-09-01', '2024-autumn'],
-    ['2024-11-30', '2024-autumn'], ['2024-12-01', '2024-winter']]) {
+test('seasons run from wipe to wipe, including leap day and the exact expiry boundary', () => {
+  for (const [day, key] of [['2024-02-29', '2024-winter'], ['2024-03-31', '2024-winter'],
+    ['2024-04-01', '2024-spring'], ['2024-07-01', '2024-summer'], ['2024-09-30', '2024-summer'],
+    ['2024-10-01', '2024-autumn'], ['2024-12-31', '2024-autumn'], ['2025-01-01', '2025-winter']]) {
     assert.equal(seasonAt(Date.parse(day)).id, key);
   }
   const winter = seasonAt(now);
-  assert.deepEqual(winter, { id: '2026-winter', start: Date.UTC(2026, 11), end: Date.UTC(2027, 2),
-    expires: Date.UTC(2028, 3) });
+  assert.deepEqual(winter, { id: '2027-winter', start: Date.UTC(2027, 0), end: Date.UTC(2027, 3),
+    expires: Date.UTC(2028, 4) });
   assert.equal(retainedSeasons(winter.expires - 1).at(-1).id, winter.id);
   assert.ok(!retainedSeasons(winter.expires).some(s => s.id === winter.id));
 });

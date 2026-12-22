@@ -33,7 +33,7 @@ import yaml
 import season_events
 import season_windows
 
-VERSION = "v0.4.1"
+VERSION = "v0.4.2"
 
 # The date is only in the file header, the log lines just have HH:MM:SS.
 RE_HEADER = re.compile(

@@ -16,7 +16,7 @@ const { parseSeasonBatch } = await import('../src/lib/season-input.ts');
 const { mergeSummary, seasonView, percentile } = await import('../src/lib/season-engine.ts');
 const script = fileURLToPath(new URL('./season-samples.py', import.meta.url));
 const batches = JSON.parse(execFileSync('python', ['-B', script], { encoding: 'utf8' }));
-const now = Date.UTC(2027, 0, 16, 12);
+const now = Date.UTC(2026, 10, 16, 12);
 const season = seasonAt(now);
 
 function project(input, id) {
@@ -33,9 +33,9 @@ function project(input, id) {
 }
 for (const sample of ['busy', 'new', 'empty']) {
   const totals = project(batches[sample] ?? [], season.id);
-  const previous = sample === 'busy' ? project(batches.previous, '2026-autumn') : null;
+  const previous = sample === 'busy' ? project(batches.previous, '2026-summer') : null;
   const scores = previous ? { seconds: percentile(201, 153, 1), kills: percentile(201, 176, 3) } : null;
-  const list = previous ? [season.id, '2026-autumn'] : totals ? [season.id] : [];
+  const list = previous ? [season.id, '2026-summer'] : totals ? [season.id] : [];
   const data = seasonView(season, now, list, totals, previous, scores);
   const file = new URL('./fixtures/season-' + sample + '.json', import.meta.url);
   const json = JSON.stringify(data, null, 2) + '\n';

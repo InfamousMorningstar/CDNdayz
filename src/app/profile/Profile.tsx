@@ -17,7 +17,7 @@ const looks: Record<string, Pick<Land, 'line' | 'glow' | 'ground' | 'snow'>> = {
 };
 
 function thisSeason() {
-  return ['winter', 'spring', 'summer', 'autumn'][Math.floor((new Date().getUTCMonth() + 1) % 12 / 3)];
+  return ['winter', 'spring', 'summer', 'autumn'][Math.floor(new Date().getUTCMonth() / 3)];
 }
 
 // Nobody signed in, so make up some hills to look at.

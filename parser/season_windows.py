@@ -10,10 +10,10 @@ COUNTS = {"present": "samples", "placed": "placements", "built": "builds", "ko":
 
 
 def bounds(ts):
-    """Winter starts in December. Match season-calendar.ts."""
+    """Wipe to wipe: January, April, July, October. Match season-calendar.ts."""
     date = datetime.fromtimestamp(ts / 1000, timezone.utc)
     index = date.year * 12 + date.month - 1
-    start = index - (index + 1) % 3
+    start = index - index % 3
 
     def month(n):
         year, offset = divmod(n, 12)
