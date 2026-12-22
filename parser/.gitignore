@@ -13,5 +13,7 @@ queue.jsonl.tmp
 agent.log
 agent.log.*
 *.population.jsonl*
+*.season.jsonl*
+state.json.tmp
 # Real server logs, these have player IDs and positions in them
 test-logs/*_live.ADM

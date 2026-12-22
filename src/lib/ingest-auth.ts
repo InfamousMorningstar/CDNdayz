@@ -15,15 +15,18 @@ export function hasPopulationIngestKey() {
   return ingestKeys().some(entry => entry.feed === 'population' && entry.key);
 }
 
-export function authenticateIngest(feed: 'pvp' | 'population', request: Request) {
+export function authenticateIngest(feed: 'pvp' | 'population' | 'season', request: Request) {
   const provided = request.headers.get('x-ingest-key') ?? '';
   const keys = ingestKeys().filter(entry => entry.key);
+  const forFeed = (entry: typeof keys[number]) => feed === 'season'
+    ? entry.feed === 'pvp' && entry.scope !== 'legacy'
+    : entry.feed === feed;
   let scope: typeof keys[number]['scope'] | undefined;
   // Check every key even after a match, so the timing doesn't give anything away.
   for (const entry of keys) {
-    if (matchesSecret(provided, entry.key!) && entry.feed === feed) scope = entry.scope;
+    if (matchesSecret(provided, entry.key!) && forFeed(entry)) scope = entry.scope;
   }
-  if (new Set(keys.map(entry => entry.key)).size !== keys.length || !keys.some(entry => entry.feed === feed)) {
+  if (new Set(keys.map(entry => entry.key)).size !== keys.length || !keys.some(forFeed)) {
     return { status: 503, error: 'Ingest unavailable' } as const;
   }
   if (!scope) return { status: 401, error: 'Unauthorized' } as const;

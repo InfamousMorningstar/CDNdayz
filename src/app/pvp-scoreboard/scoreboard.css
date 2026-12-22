@@ -91,7 +91,7 @@
   font-weight: 640;
   white-space: nowrap;
 }
-.pvp-control-group button[aria-pressed='true'] { border-color: var(--v2-line); background: var(--v2-surface); color: var(--pvp-accent); box-shadow: 0 2px 4px #10144710; }
+.pvp-control-group button[aria-pressed='true'] { --pill: var(--v2-surface); color: var(--pvp-accent); }
 @media (hover: hover) { .pvp-control-group button:hover { color: var(--pvp-accent); } }
 
 .pvp-table-viewport { overflow-x: auto; min-width: 0; }

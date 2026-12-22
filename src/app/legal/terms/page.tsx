@@ -70,6 +70,8 @@ export default function TermsPage() {
                 </p>
                 <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-neutral-400 mt-4">
                   <li><strong>Steam API:</strong> Used to fetch official game news and updates.</li>
+                  <li><strong>Steam sign-in:</strong> Optional, and only used to show you your own season. CDN DayZ is not affiliated with Valve.</li>
+                  <li><strong>Season replays:</strong> Built from game server logs, so they can miss things. They are for fun and don&apos;t affect bans, support or in-game items.</li>
                   <li><strong>Gamedig:</strong> Used to query live server status and player counts.</li>
                   <li><strong>Discord:</strong> Used for community communication and support tickets.</li>
                 </ul>

@@ -1,7 +1,7 @@
 import { getKV } from '@/lib/kv';
 import { servers } from '@/lib/servers';
 import { hasPopulationIngestKey } from '@/lib/ingest-auth';
-import { readCounts, combineHistory, STEP } from './population-engine';
+import { readCounts, combineHistory, STEP, WEEK, HOUR } from './population-engine';
 import type { PopulationSnapshot } from '@/types/intelligence';
 export { getStoreInfo as getPopulationStoreInfo } from '@/lib/kv';
 
@@ -26,6 +26,8 @@ interface HourlyAggregate {
   onlineCount: number;
   restartingCount: number;
   offlineCount: number;
+  peak?: number;
+  low?: number;
 }
 
 function storeKey(serverId: string): string {
@@ -52,7 +54,9 @@ function newBucket(snapshot: PopulationSnapshot): HourlyAggregate {
     hourStart: getHourStart(snapshot.timestamp),
     serverId: snapshot.serverId,
     serverName: snapshot.serverName,
-    sumPlayers: snapshot.playerCount,
+    sumPlayers: snapshot.status === 'online' ? snapshot.playerCount : 0,
+    peak: snapshot.status === 'online' ? snapshot.playerCount : undefined,
+    low: snapshot.status === 'online' ? snapshot.playerCount : undefined,
     sampleCount: 1,
     maxPlayers: snapshot.maxPlayers,
     onlineCount: snapshot.status === 'online' ? 1 : 0,
@@ -63,7 +67,11 @@ function newBucket(snapshot: PopulationSnapshot): HourlyAggregate {
 
 function foldIntoBucket(bucket: HourlyAggregate, snapshot: PopulationSnapshot): void {
   bucket.serverName = snapshot.serverName;
-  bucket.sumPlayers += snapshot.playerCount;
+  if (snapshot.status === 'online') {
+    bucket.sumPlayers += snapshot.playerCount;
+    bucket.peak = Math.max(bucket.peak ?? 0, snapshot.playerCount);
+    bucket.low = Math.min(bucket.low ?? Infinity, snapshot.playerCount);
+  }
   bucket.sampleCount += 1;
   bucket.maxPlayers = Math.max(bucket.maxPlayers, snapshot.maxPlayers);
   if (snapshot.status === 'online') bucket.onlineCount += 1;
@@ -99,7 +107,10 @@ function hourlyToSnapshots(hourly: HourlyAggregate[]): PopulationSnapshot[] {
     timestamp: agg.hourStart,
     hourly: true,
     samples: agg.onlineCount,
-    playerCount: Math.round(agg.sumPlayers / Math.max(agg.onlineCount, 1)),
+    ...(agg.onlineCount < agg.sampleCount ? { minutes: 60 * agg.onlineCount / agg.sampleCount } : {}),
+    playerCount: agg.sumPlayers / Math.max(agg.onlineCount, 1),
+    peak: agg.peak,
+    low: agg.low,
     maxPlayers: agg.maxPlayers,
     status: agg.onlineCount > 0 ? 'online' : statusFromAggregate(agg),
   }));
@@ -192,28 +203,34 @@ export async function saveSnapshot(snapshot: PopulationSnapshot): Promise<boolea
 async function getLegacySnapshots(
   serverId: string,
   sinceTimestamp: number,
+  now: number,
+  rawOnly: boolean,
 ): Promise<PopulationSnapshot[]> {
   const kv = await getKV();
+  // Even at one check per slot the raw list covers the last week.
+  if (kv && rawOnly) {
+    const rows = await kv.get<PopulationSnapshot[]>(storeKey(serverId));
+    return (rows ?? []).filter(s => s.timestamp >= sinceTimestamp && s.timestamp <= now)
+      .sort((a, b) => a.timestamp - b.timestamp);
+  }
   const [raw, sealed, current] = kv
-    ? await Promise.all([
-        kv.get<PopulationSnapshot[]>(storeKey(serverId)),
-        kv.get<HourlyAggregate[]>(hourlyStoreKey(serverId)),
-        kv.get<HourlyAggregate>(currentHourKey(serverId)),
-      ])
+    ? await kv.mget<[PopulationSnapshot[] | null, HourlyAggregate[] | null, HourlyAggregate | null]>(
+        storeKey(serverId), hourlyStoreKey(serverId), currentHourKey(serverId),
+      )
     : [memoryStore.get(serverId), memoryHourlyStore.get(serverId), memoryCurrentHourStore.get(serverId)];
 
   // The hourly number already includes these, so don't count them twice.
   const rawSnapshots = [...(raw ?? [])].sort((a, b) => a.timestamp - b.timestamp);
   const oldestRawHour = getHourStart(rawSnapshots[0]?.timestamp ?? Infinity);
   const hourly = mergeHourly(sealed ?? [], current ?? null)
-    .filter(b => b.hourStart >= sinceTimestamp && b.hourStart < oldestRawHour)
+    .filter(b => b.hourStart >= sinceTimestamp && b.hourStart <= now && b.hourStart < oldestRawHour)
     .sort((a, b) => a.hourStart - b.hourStart);
-  return [...hourlyToSnapshots(hourly), ...rawSnapshots.filter(s => s.timestamp >= sinceTimestamp)];
+  return [...hourlyToSnapshots(hourly), ...rawSnapshots.filter(s => s.timestamp >= sinceTimestamp && s.timestamp <= now)];
 }
 
 let warnedAboutCutover = false;
 
-export async function getSnapshots(serverId: string, since: number): Promise<PopulationSnapshot[]> {
+export async function getSnapshots(serverId: string, since: number, now = Date.now(), rawOnly = false): Promise<PopulationSnapshot[]> {
   const server = servers.find(item => item.id === serverId);
   if (!server) return [];
   const cutover = process.env.POPULATION_LOGS_FROM;
@@ -221,13 +238,27 @@ export async function getSnapshots(serverId: string, since: number): Promise<Pop
     console.warn('[population-store] Invalid POPULATION_LOGS_FROM. Use a UTC ISO timestamp.');
     warnedAboutCutover = true;
   }
-  if (!hasPopulationIngestKey()) return getLegacySnapshots(serverId, since);
+  if (!hasPopulationIngestKey()) return getLegacySnapshots(serverId, since, now, rawOnly);
 
-  const now = Date.now();
   // Readings we took ourselves can still fill gaps in the log data.
   const [legacy, counts] = await Promise.all([
-    getLegacySnapshots(serverId, since),
+    getLegacySnapshots(serverId, since, now, rawOnly),
     readCounts(server, since, now),
   ]);
   return combineHistory(legacy, counts);
+}
+
+const archives = new Map<string, { until: number; rows: PopulationSnapshot[] }>();
+
+export async function intelligenceHistory(serverId: string, now: number) {
+  const until = getHourStart(now - WEEK);
+  const since = now - 365 * 24 * HOUR;
+  const cached = archives.get(serverId);
+  if (cached?.until === until) {
+    const recent = await getSnapshots(serverId, until, now, true);
+    return cached.rows.filter(row => row.timestamp >= since).concat(recent);
+  }
+  const rows = await getSnapshots(serverId, since, now);
+  archives.set(serverId, { until, rows: rows.filter(row => row.timestamp < until) });
+  return rows;
 }

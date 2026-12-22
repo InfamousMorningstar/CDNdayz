@@ -23,11 +23,13 @@ export function Footer() {
             <Link href="/new-player">Getting started</Link>
             <Link href="/wipe-info">Wipe schedule</Link>
             <Link href="/planner">Base planner</Link>
+            <Link href="/fivem">FiveM</Link>
           </div>
           <div>
             <h2>Community</h2>
             <Link href="/events">Events</Link>
             <Link href="/rules">Rules and FAQ</Link>
+            <Link href="/profile">Your season</Link>
             <DiscordLink href={DISCORD_INVITE_URL}>Discord <ArrowUpRight size={13} aria-hidden="true" /></DiscordLink>
           </div>
           <div>

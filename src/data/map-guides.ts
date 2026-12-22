@@ -717,7 +717,7 @@ export const MAPS: MapData[] = [
     id: 'nasdara',
     name: 'Nasdara',
     illustrationAlt: 'A motorcyclist races through a desert village as infected give chase and a dust storm rolls over the ridge.',
-    tagline: 'Choose NasdaraPve for cooperative play or NasdaraPvp for player combat. Both cross the same dry province of Takistan.',
+    tagline: 'Choose Nasdara PvE for cooperative play or Nasdara PvP for player combat. Both cross the same dry province of Takistan.',
     quests: [
       {
         slug: 'nasdara-water',

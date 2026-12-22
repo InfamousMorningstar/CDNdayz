@@ -15,7 +15,7 @@ export function publicPlayerId(gameId: string) {
 }
 
 // Count what really comes in. Content-Length can be missing or wrong.
-export async function readIngestText(request: Request, maxBytes: number): Promise<string | null> {
+export async function readIngestText(request: Request | Response, maxBytes: number): Promise<string | null> {
   if (Number(request.headers.get('content-length')) > maxBytes) return null;
   const reader = request.body?.getReader();
   if (!reader) return '';

@@ -1,126 +1,119 @@
-import type { PopulationSnapshot, ServerAnalytics, TimeRange } from '@/types/intelligence';
+import { activitySummary, HOUR } from '@/lib/population-engine';
+import { forecast, lastBreak, weeklyTrend } from '@/lib/population-forecast';
+import { isFresh } from '@/lib/population-local';
+import { TIME_RANGE_OPTIONS, type PeriodStats, type PopulationSnapshot,
+  type ServerAnalytics, type TimeRange } from '@/types/intelligence';
 
-const MIN_TREND_SNAPSHOTS = 10;
-const TREND_THRESHOLD_PERCENT = 8;
-const MIN_HOURLY_SAMPLES = 2;
-const MIN_RELIABLE_HOUR_BUCKETS = 3;
+type Point = {
+  timestamp: number;
+  playerCount: number;
+  minutes: number;
+  samples: number;
+  peak: number;
+  peakAt: number;
+  partial: boolean;
+};
 
-type Bucket = { total: number; count: number };
+export const hourStart = (ts: number) => Math.floor(ts / HOUR) * HOUR;
+const periodStart = (range: TimeRange, now: number) =>
+  now - TIME_RANGE_OPTIONS.find(item => item.value === range)!.days * 24 * HOUR;
 
-// An hour can have any number of 5 minute readings in it.
-function add(bucket: Bucket, row: PopulationSnapshot) {
-  const weight = row.samples ?? 1;
-  bucket.total += row.playerCount * weight;
-  bucket.count += weight;
+// Stop at the midpoint between checks. Don't stretch one reading across a missing afternoon.
+function duration(rows: PopulationSnapshot[], i: number, now: number) {
+  const row = rows[i];
+  if (row.hourly) return row.minutes ?? (row.source === 'adm' ? (row.samples ?? 1) * 5 : 60);
+  const at = row.timestamp;
+  const start = hourStart(at);
+  const reach = row.source === 'adm' ? 150_000 : 600_000;
+  const prev = rows[i - 1]?.timestamp ?? -Infinity;
+  const next = rows[i + 1]?.timestamp ?? Infinity;
+  const left = Math.max(start, at - reach, prev >= start ? (prev + at) / 2 : start);
+  const right = Math.min(now, at + reach, next < start + HOUR ? (at + next) / 2 : start + HOUR);
+  return Math.max(1 / 60, (right - left) / 60_000);
 }
 
-function average(bucket: Bucket) {
-  return bucket.count ? Math.round(bucket.total / bucket.count) : null;
-}
-
-export function summarizePopulation(history: PopulationSnapshot[], timeRange: TimeRange) {
-  const online = history.filter(s => s.status === 'online' || s.playerCount > 0);
-  const readings = { total: 0, count: 0 };
-  let peakPlayers = 0;
-  for (const row of online) {
-    add(readings, row);
-    peakPlayers = Math.max(peakPlayers, row.peak ?? row.playerCount);
+export function populationHours(rows: PopulationSnapshot[], now: number) {
+  const readings: Point[] = [];
+  const hours: Point[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.status !== 'online' || row.timestamp > now || row.samples === 0) continue;
+    const { timestamp, playerCount } = row;
+    const at = hourStart(timestamp);
+    const minutes = duration(rows, i, now);
+    const peak = row.peak ?? playerCount;
+    const samples = row.samples ?? 1;
+    const point = { timestamp, playerCount, minutes, peak, samples, peakAt: timestamp,
+      partial: !!row.hourly && row.peak === undefined && samples > 1 };
+    if (timestamp >= now - 24 * HOUR) readings.push(point);
+    const hour = hours.at(-1);
+    if (!hour || hour.timestamp !== at) {
+      hours.push(row.hourly ? point : { ...point, timestamp: at });
+      continue;
+    }
+    hour.playerCount += (playerCount - hour.playerCount) * minutes / (hour.minutes + minutes);
+    hour.minutes += minutes;
+    hour.samples += samples;
+    if (peak > hour.peak) {
+      hour.peak = peak;
+      hour.peakAt = timestamp;
+    }
   }
-  const expected = { '6h': 72, '1d': 288, '7d': 2016, '30d': 8640, '90d': 25920, '6m': 52416, '1y': 105120 };
+  return { readings, hours };
+}
+
+export function preparePopulation(history: PopulationSnapshot[], now: number) {
+  const rows = history.filter(s => s.timestamp <= now);
+  const activity = activitySummary(rows, now);
+  const { latest } = activity;
+  const live = latest?.status === 'online' && isFresh(latest, now) ? latest.players : null;
+  const { hours, readings } = populationHours(rows, now);
+  const origin = hourStart(now);
+  const split = lastBreak(hours);
+  const gap = split ? { before: hours[split - 1].timestamp, after: hours[split].timestamp } : null;
+  return { hours, readings, activity, gap, trend: weeklyTrend(hours.slice(-337), origin),
+    outlook: forecast(hours, origin, live, latest?.capacity, split) };
+}
+
+type Data = ReturnType<typeof preparePopulation>;
+
+function period(data: Data, range: TimeRange, now: number) {
+  const since = periodStart(range, now);
+  const points = range === '1d' || range === '6h' ? data.readings : data.hours;
+  return points.filter(p => p.timestamp >= since);
+}
+
+export function summarizePopulation(data: Data, range: TimeRange, now: number): PeriodStats {
+  const hoursTotal = (now - periodStart(range, now)) / HOUR;
+  let sum = 0, minutes = 0, hoursSeen = 0, dataPointCount = 0;
+  let last = -1, partialPeaks = false;
+  let highest: Point | undefined;
+  for (const point of period(data, range, now)) {
+    const hour = Math.min(hoursTotal - 1, Math.floor((now - point.timestamp) / HOUR));
+    if (last !== hour) hoursSeen++;
+    last = hour;
+    sum += point.playerCount * point.minutes;
+    minutes += point.minutes;
+    dataPointCount += point.samples;
+    if (!highest || point.peak >= highest.peak) highest = point;
+    partialPeaks ||= point.partial;
+  }
+  const mean = minutes ? sum / minutes : null;
+  return { avgPlayers: mean === null || mean < 0.05 ? mean : Math.round(10 * mean) / 10,
+    peakPlayers: highest?.peak ?? null, peakAt: highest?.peakAt ?? null,
+    hoursSeen, hoursTotal, partialPeaks, dataPointCount };
+}
+
+export function computeAnalytics(serverId: string, data: Data, timeRange: TimeRange, now: number): ServerAnalytics {
+  const { gap, trend, outlook, hours } = data;
+  const older = gap && outlook.basis === 'older';
+  const end = older ? gap.before + HOUR : hourStart(now);
+  const start = Math.max(end - 56 * 24 * HOUR, !older && gap ? gap.after : 0);
   return {
-    online, timeRange, peakPlayers, avgPlayers: average(readings) ?? 0,
-    dataPointCount: readings.count,
-    coverage: Math.min(100, Math.round(100 * readings.count / expected[timeRange])),
-  };
-}
-
-function calcTrend(online: PopulationSnapshot[]): {
-  direction: ServerAnalytics['trendDirection'];
-  percent: number;
-} {
-  if (online.length < MIN_TREND_SNAPSHOTS) {
-    return { direction: 'insufficient', percent: 0 };
-  }
-
-  const start = online[0].timestamp;
-  const middle = start + Math.floor((online[online.length - 1].timestamp - start) / 2);
-  const first = { total: 0, count: 0 };
-  const second = { total: 0, count: 0 };
-  for (const row of online) add(row.timestamp < middle ? first : second, row);
-  if (!first.count || !second.count) return { direction: 'insufficient', percent: 0 };
-  // Don't round before comparing. 1.49 vs 1.52 would come out as +100%.
-  const firstAvg = first.total / first.count;
-  const secondAvg = second.total / second.count;
-
-  if (firstAvg === 0) return { direction: secondAvg ? 'insufficient' : 'stable', percent: 0 };
-
-  const pct = ((secondAvg - firstAvg) / firstAvg) * 100;
-  if (pct > TREND_THRESHOLD_PERCENT) {
-    return { direction: 'up', percent: Math.round(pct) };
-  }
-  if (pct < -TREND_THRESHOLD_PERCENT) {
-    return { direction: 'down', percent: Math.round(Math.abs(pct)) };
-  }
-  return { direction: 'stable', percent: Math.round(Math.abs(pct)) };
-}
-
-function patterns(online: PopulationSnapshot[], now: number) {
-  const week = Array.from({ length: 7 * 24 }, () => ({ total: 0, count: 0 }));
-  const hours = new Map<number, Bucket>();
-  for (const row of online) {
-    const date = new Date(row.timestamp);
-    const hour = date.getUTCHours();
-    const bucket = hours.get(hour) ?? { total: 0, count: 0 };
-    add(bucket, row);
-    hours.set(hour, bucket);
-    add(week[date.getUTCDay() * 24 + hour], row);
-  }
-
-  const cells = week.map((bucket, i) => ({
-    day: Math.floor(i / 24),
-    hour: i % 24,
-    avgPlayers: bucket.count >= MIN_HOURLY_SAMPLES ? average(bucket) : null,
-  }));
-  const hasEnoughData = cells.filter(c => c.avgPlayers !== null).length >= 17;
-
-  const hourly = new Map<number, number>();
-  for (const [hour, bucket] of hours) {
-    if (bucket.count >= MIN_HOURLY_SAMPLES) hourly.set(hour, average(bucket)!);
-  }
-  const ranked = [...hourly].sort((a, b) => b[1] - a[1]);
-  const reliable = ranked.length >= MIN_RELIABLE_HOUR_BUCKETS;
-  const forecast: ServerAnalytics['forecast'] = [];
-  const current = new Date(now).getUTCHours();
-  for (let hourOffset = 1; hourOffset <= 6; hourOffset++) {
-    const hour = (current + hourOffset) % 24;
-    const predictedPlayers = hourly.get(hour);
-    if (predictedPlayers === undefined) continue;
-    const label = (hour % 12 || 12) + (hour < 12 ? 'am' : 'pm');
-    forecast.push({ hourOffset, label, predictedPlayers });
-  }
-
-  return {
-    busiestHour: reliable ? ranked[0][0] : null,
-    quietestHour: reliable ? ranked[ranked.length - 1][0] : null,
-    heatmapData: { cells, hasEnoughData },
-    forecast,
-  };
-}
-
-export function computeAnalytics(
-  serverId: string,
-  { online, ...summary }: ReturnType<typeof summarizePopulation>,
-  now: number,
-): ServerAnalytics {
-  const sorted = [...online].sort((a, b) => a.timestamp - b.timestamp);
-  const { direction, percent } = calcTrend(sorted);
-  return {
-    serverId,
-    ...summary,
-    snapshots: sorted.map(({ timestamp, playerCount, samples, peak }) => ({ timestamp, playerCount, samples, peak })),
-    lowestPlayers: sorted.length ? Math.min(...sorted.map(s => s.low ?? s.playerCount)) : 0,
-    trendDirection: direction,
-    trendPercent: percent,
-    ...patterns(sorted, now),
+    serverId, timeRange, ...summarizePopulation(data, timeRange, now), trend, outlook,
+    gap: gap && (older || periodStart(timeRange, now) < gap.after) ? gap : null,
+    snapshots: period(data, timeRange, now).map(p => [p.timestamp, +p.playerCount.toFixed(3), +p.minutes.toFixed(2), p.peak]),
+    patterns: hours.filter(p => p.timestamp >= start && p.timestamp < end && p.minutes >= 15)
+      .map(p => [p.timestamp, +p.playerCount.toFixed(2)]),
   };
 }

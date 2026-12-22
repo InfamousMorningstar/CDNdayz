@@ -46,18 +46,20 @@ export function ServerWorkspace() {
 
   return (
     <>
-      <nav aria-label="Server views" className="v2-server-views">
-        <button type="button" onClick={() => setAnalytics(false)} aria-pressed={!analytics}>
+      <nav aria-label="Server views" className="v2-server-views tabs">
+        <button type="button" onClick={() => setAnalytics(false)} aria-pressed={!analytics} aria-controls="server-view">
           <List size={17} aria-hidden="true" /> Directory
         </button>
-        <button type="button" onClick={() => setAnalytics(true)} aria-pressed={analytics}>
+        <button type="button" onClick={() => setAnalytics(true)} aria-pressed={analytics} aria-controls="server-view">
           <ChartNoAxesCombined size={17} aria-hidden="true" /> Analytics
         </button>
       </nav>
+      <div id="server-view">
       <Activity mode={analytics ? 'hidden' : 'visible'}>
         <ServerList />
       </Activity>
       {analytics && <AnalyticsBoundary><ServerIntelligence /></AnalyticsBoundary>}
+      </div>
     </>
   );
 }

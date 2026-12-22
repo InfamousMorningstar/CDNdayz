@@ -12,6 +12,7 @@ export interface PopulationSnapshot {
   samples?: number;
   peak?: number;
   low?: number;
+  minutes?: number;
   status: 'online' | 'offline' | 'restarting';
 }
 
@@ -33,24 +34,65 @@ export const TIME_RANGE_OPTIONS: TimeRangeOption[] = [
   { label: '1Y',  value: '1y',  days: 365 },
 ];
 
-export interface ServerAnalytics {
+export type Reading = {
+  ts: number;
+  players: number;
+  capacity: number;
+  status: PopulationSnapshot['status'];
+  source: 'adm' | 'query';
+};
+
+export type ForecastPoint = { timestamp: number; estimate: number; players: number; low: number; high: number };
+export type Outlook = {
+  basis: 'older' | 'recent' | 'limited' | 'stale';
+  points: ForecastPoint[];
+  normal: 'busy' | 'normal' | 'quiet' | null;
+  usual: number | null;
+};
+
+export type Trend = {
+  direction: 'up' | 'down' | 'stable';
+  previous: number;
+  current: number;
+  pairs: number;
+};
+
+export type PeriodStats = {
+  avgPlayers: number | null;
+  peakPlayers: number | null;
+  peakAt: number | null;
+  partialPeaks: boolean;
+  hoursSeen: number;
+  hoursTotal: number;
+  dataPointCount: number;
+};
+
+export type ChartPoint = [timestamp: number, players: number, minutes: number, peak: number];
+export type PatternPoint = [timestamp: number, players: number];
+
+export interface ServerAnalytics extends PeriodStats {
   serverId: string;
   timeRange: TimeRange;
-  snapshots: Pick<PopulationSnapshot, 'timestamp' | 'playerCount' | 'samples' | 'peak'>[];
-  avgPlayers: number;
-  peakPlayers: number;
-  lowestPlayers: number;
-  trendDirection: 'up' | 'down' | 'stable' | 'insufficient';
-  trendPercent: number;
-  /** 0–23, UTC */
-  busiestHour: number | null;
-  quietestHour: number | null;
-  coverage: number;
-  dataPointCount: number;
-  forecast: { hourOffset: number; label: string; predictedPlayers: number }[];
-  heatmapData: {
-    /** UTC, starts Sunday midnight. */
-    cells: { day: number; hour: number; avgPlayers: number | null }[];
-    hasEnoughData: boolean;
-  };
+  snapshots: ChartPoint[];
+  patterns: PatternPoint[];
+  gap: { before: number; after: number } | null;
+  trend: Trend | null;
+  outlook: Outlook;
 }
+
+export type Comparison = {
+  serverId: string;
+  serverName: string;
+  latest: Reading | null;
+  avgPlayers: number | null;
+  peakPlayers: number | null;
+  basis: Outlook['basis'];
+  forecast: ForecastPoint[];
+};
+
+export type Report = {
+  analytics: ServerAnalytics;
+  generatedAt: number;
+  activity: { latest: Reading | null; joins: number | null; leaves: number | null; intervals: number };
+  compareRows: Comparison[];
+};

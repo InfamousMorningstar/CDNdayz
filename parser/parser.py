@@ -30,85 +30,94 @@ from typing import Deque, Dict, List, Literal, Optional, Tuple
 # from requirements.txt
 import requests
 import yaml
+import season_events
+import season_windows
 
-VERSION = "v0.3.0"
+VERSION = "v0.4.1"
 
 # The date is only in the file header, the log lines just have HH:MM:SS.
 RE_HEADER = re.compile(
     r"AdminLog started on (?P<y>\d{4})-(?P<mo>\d{2})-(?P<d>\d{2}) at (?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2})"
 )
 
-# Only the player count. The lines under it have names, IDs and positions, leave those alone.
+# Population gets the count only. For season time we can use proof of presence.
 RE_POPULATION = re.compile(
     r"^(\d{2}):(\d{2}):(\d{2}) \| (?:##### )?PlayerList log: (\d{1,4}) players?\s*$"
+)
+RE_TIME = re.compile(r"^(\d{2}):(\d{2}):(\d{2}) \| ")
+RE_PRESENT = re.compile(
+    r'^\d\d:\d\d:\d\d \| Player "[^"]+" \(id=([A-Za-z0-9_-]{43}=) pos=<[^>]*>\)\s*$'
 )
 
 # Player killed a player. "(DEAD)" can show up on either side, and melee kills
 # say "with (MeleeFist)" with no distance.
 RE_KILL = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
+    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
     r'(?:\s*\[HP: 0(?:\.\d+)?\])?'
-    r' killed by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>\S+) pos=<[^>]*>\)'
-    r' with (?P<weapon>.+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
+    r' killed by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
+    r' with (?P<weapon>(?:(?!\(id=|pos=<).)+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
 )
 
 # Player hit a player. Only used to work out headshots.
 # Real logs have no space between ")" and "[HP:".
 RE_HIT = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
-    r'\s*\[HP: (?P<hp>[\d.]+)\] hit by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>\S+) pos=<[^>]*>\)'
-    r' into (?P<zone>\S+)'
+    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
+    r'\s*\[HP: (?P<hp>[\d.]+)\] hit by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
+    r' into (?P<zone>\S+)(?!.*(?:\(id=|pos=<))'
 )
 
 # AI killed a player. Counts as a death. We only send the faction, not the AI's name.
+# Some groups have a name too, like group=38:"Kamar Zir".
 RE_KILL_PLAYER_BY_AI = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
+    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
     r'(?:\s*\[HP: 0(?:\.\d+)?\])?'
-    r' killed by AI "(?P<ainame>[^"]+)" \(group=(?P<group>\d+) faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
-    r' with (?P<weapon>.+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
+    r' killed by AI "(?P<ainame>[^"]+)" \(group=(?P<group>\d+)(?::"[^"]*")? faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
+    r' with (?P<weapon>(?:(?!\(id=|pos=<).)+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
 )
 
 # Player killed an AI. Counts as a kill, only the faction gets sent.
 RE_KILL_AI_BY_PLAYER = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'AI "(?P<ainame>[^"]+)"(?:\s+\(DEAD\))? \(group=(?P<group>\d+) faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
-    r' killed by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>\S+) pos=<[^>]*>\)'
-    r' with (?P<weapon>.+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
+    r'AI "(?P<ainame>[^"]+)"(?:\s+\(DEAD\))? \(group=(?P<group>\d+)(?::"[^"]*")? faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
+    r' killed by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
+    r' with (?P<weapon>(?:(?!\(id=|pos=<).)+?)(?: from (?P<dist>[\d.]+) meters)?\s*$'
 )
 
 # AI hit a player, for headshots.
 RE_HIT_PLAYER_BY_AI = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>\S+) pos=<[^>]*>\)'
-    r'\s*\[HP: (?P<hp>[\d.]+)\] hit by AI "(?P<ainame>[^"]+)" \(group=(?P<group>\d+) faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
-    r' into (?P<zone>\S+)'
+    r'Player "(?P<victim>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<vid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
+    r'\s*\[HP: (?P<hp>[\d.]+)\] hit by AI "(?P<ainame>[^"]+)" \(group=(?P<group>\d+)(?::"[^"]*")? faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
+    r' into (?P<zone>\S+)(?!.*(?:\(id=|pos=<))'
 )
 
 # Player hit an AI, for headshots.
 RE_HIT_AI_BY_PLAYER = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'AI "(?P<ainame>[^"]+)"(?:\s+\(DEAD\))? \(group=(?P<group>\d+) faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
-    r'(?:\s*\[HP: (?P<hp>[\d.]+)\])? hit by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>\S+) pos=<[^>]*>\)'
-    r' into (?P<zone>\S+)'
+    r'AI "(?P<ainame>[^"]+)"(?:\s+\(DEAD\))? \(group=(?P<group>\d+)(?::"[^"]*")? faction="(?P<faction>[^"]+)" pos=<[^>]*>\)'
+    r'(?:\s*\[HP: (?P<hp>[\d.]+)\])? hit by Player "(?P<killer>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<kid>[A-Za-z0-9_=-]+) pos=<[^>]*>\)'
+    r' into (?P<zone>\S+)(?!.*(?:\(id=|pos=<))'
 )
 
 # Only "is connected", not "is connecting". pos=<...> shows up once they spawn in.
 RE_CONNECT = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'Player "(?P<name>[^"]+)" \(id=(?P<id>\S+)(?: pos=<[^>]*>)?\) is connected'
+    r'Player "(?P<name>[^"]+)" \(id=(?P<id>[A-Za-z0-9_=-]+)(?: pos=<[^>]*>)?\) is connected\s*$'
 )
 
 RE_DISCONNECT = re.compile(
     r'^(?P<h>\d{2}):(?P<mi>\d{2}):(?P<s>\d{2}) \| '
-    r'Player "(?P<name>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<id>\S+)(?: pos=<[^>]*>)?\) has been disconnected'
+    r'Player "(?P<name>[^"]+)"(?:\s+\(DEAD\))? \(id=(?P<id>[A-Za-z0-9_=-]+)(?: pos=<[^>]*>)?\) has been disconnected\s*$'
 )
 
 # How long a hit still counts as the one that killed them.
 HEADSHOT_WINDOW_SEC = 30
 POPULATION_MAX_AGE_MS = 7 * 86400000
+SEASON_FLUSH_SEC = 5
+OUTBOX_MAX = 20000
 
 
 @dataclass
@@ -140,6 +149,10 @@ class WebsiteCfg:
     def population_url(self) -> str:
         return self.ingest_url.removesuffix("/api/pvp/ingest") + "/api/population/ingest"
 
+    @property
+    def season_url(self) -> str:
+        return self.ingest_url.removesuffix("/api/pvp/ingest") + "/api/season/ingest"
+
 
 @dataclass
 class Config:
@@ -163,6 +176,8 @@ class FileState:
 class ParserState:
     """Where we got to in each log file. Saved between runs."""
     files: Dict[str, FileState] = field(default_factory=dict)
+    seasons: Dict[str, dict] = field(default_factory=dict)
+    outbox: List[list] = field(default_factory=list)  # [server, summary], saved here before they hit the queue
 
 
 def event_id(server_id: str, ts_ms: int, kind: str,
@@ -182,10 +197,12 @@ def load_config(path: Path) -> Config:
         raise ValueError("website.ingest_url and website.ingest_key are required")
     website = WebsiteCfg(
         ingest_url=str(web_raw["ingest_url"]).rstrip("/"),
-        ingest_key=str(web_raw["ingest_key"]),
+        ingest_key=str(web_raw["ingest_key"]).strip(),
         population_key=str(web_raw.get("population_key") or "").strip(),
         adm_clock=str(web_raw.get("adm_clock", "local")).lower(),
     )
+    if not all(key.isascii() and key.isprintable() for key in (website.ingest_key, website.population_key)):
+        raise ValueError("ingest keys can only have plain characters")
     if website.adm_clock not in ("local", "utc"):
         raise ValueError("website.adm_clock must be local or utc")
     endpoint = urlsplit(website.ingest_url)
@@ -233,13 +250,39 @@ def load_config(path: Path) -> Config:
     return Config(website=website, servers=servers, agent=agent)
 
 
+def season_path(path: Path) -> Path:
+    return path.with_suffix(".season.json")
+
+
+def load_seasons(path: Path, old: dict) -> Tuple[Dict[str, dict], List[list]]:
+    """Own file, so bad season data can't lose the scoreboard's place. v0.4.0 kept it in the main one."""
+    try:
+        data = json.loads(season_path(path).read_text(encoding="utf-8")) if season_path(path).exists() else old
+        seasons = {k: v for k, v in (data.get("seasons") or {}).items() if v["server"]}
+        outbox = data.get("outbox") or []
+        if not all(isinstance(server, str) and type(row["ts"]) is int for server, row in outbox):
+            raise ValueError
+        return seasons, outbox
+    except Exception as e:
+        logging.warning("Season progress unreadable, starting it fresh: %s", type(e).__name__)
+        return {}, []
+
+
+def save_seasons(path: Path, state: ParserState) -> None:
+    path = season_path(path)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps({"seasons": state.seasons, "outbox": state.outbox}, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(path)
+
+
 def load_state(path: Path) -> ParserState:
     if not path.exists():
         return ParserState()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         files = {k: FileState(**v) for k, v in data.get("files", {}).items()}
-        return ParserState(files=files)
+        seasons, outbox = load_seasons(path, data)
+        return ParserState(files=files, seasons=seasons, outbox=outbox)
     except Exception as e:
         logging.warning("Failed to load state from %s, starting fresh: %s", path, e)
         return ParserState()
@@ -333,7 +376,7 @@ class AdmParser:
         if not line:
             return None
 
-        m = RE_HEADER.search(line)
+        m = RE_HEADER.match(line)
         if m:
             self.state.base_date = f"{m['y']}-{m['mo']}-{m['d']}"
             self.state.last_time = f"{m['h']}:{m['mi']}:{m['s']}"
@@ -554,7 +597,9 @@ def read_new_lines(path: Path, offset: int) -> Tuple[List[str], int]:
         f.seek(offset)
         chunk = f.read(size - offset)
     complete = chunk.rfind(b"\n") + 1
-    lines = chunk[:complete].decode("utf-8", errors="replace").splitlines()
+    # Only a real newline ends an ADM record. Unicode separators can occur in chat.
+    encoding = "utf-8-sig" if offset == 0 else "utf-8"
+    lines = [s.rstrip("\r") for s in chunk[:complete].decode(encoding, errors="replace").split("\n")[:-1]]
     return lines, offset + complete
 
 
@@ -569,8 +614,13 @@ class DiskQueue:
         if not events:
             return
         batch = {"serverId": server_id, "events": events}
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(batch, separators=(",", ":")) + "\n")
+        with self.path.open("ab+") as f:
+            # Finish off a line that got cut short by a crash, or this one gets glued to it.
+            if f.seek(0, 2):
+                f.seek(-1, 2)
+                if f.read(1) != b"\n":
+                    f.write(b"\n")
+            f.write(json.dumps(batch, separators=(",", ":")).encode() + b"\n")
 
     def rewrite(self, remaining: List[str]) -> None:
         tmp = self.path.with_suffix(self.path.suffix + ".tmp")
@@ -579,17 +629,21 @@ class DiskQueue:
 
 
 class Shipper:
-    def __init__(self, cfg: Config, queue: DiskQueue, population: bool = False):
+    def __init__(self, cfg: Config, queue: DiskQueue, population: bool = False, season: bool = False):
         self.cfg = cfg
         self.queue = queue
         self.population = population
+        self.season = season
         self.url = cfg.website.population_url if population else cfg.website.ingest_url
+        if season:
+            self.url = cfg.website.season_url
         self.session = requests.Session()
         self.session.headers.update({
             "X-Ingest-Key": cfg.website.population_key if population else cfg.website.ingest_key,
             "Content-Type": "application/json",
             "User-Agent": f"cdn-pvp-parser/{VERSION}",
         })
+        self.stopping = lambda: False
         self._consecutive_failures = 0
         self._retry_at = 0.0
         self._retry_after = 0.0
@@ -609,7 +663,7 @@ class Shipper:
         ceiling = min(900, 10 * 2 ** min(failures - 1, 7))
         return max(self._retry_after, random.uniform(ceiling * 0.75, ceiling))
 
-    def _post(self, server_id: str, events: List[dict]) -> Literal["done", "retry", "forbidden"]:
+    def _post(self, server_id: str, events: List[dict]) -> Literal["done", "retry", "forbidden", "invalid"]:
         self._retry_after = 0.0
         body = json.dumps({"serverId": server_id, "events": events}, separators=(",", ":"))
         try:
@@ -617,15 +671,19 @@ class Shipper:
                 self.url,
                 data=body,
                 allow_redirects=False,
-                timeout=self.cfg.agent.request_timeout_sec,
+                timeout=min(5, self.cfg.agent.request_timeout_sec) if self.season else self.cfg.agent.request_timeout_sec,
             )
         except requests.RequestException as e:
-            logging.warning("ingest network error: %s", e)
+            # Not the message, it can have the key in it.
+            logging.warning("ingest network error: %s", type(e).__name__)
             return "retry"
         if not 200 <= r.status_code < 300:
-            if 400 <= r.status_code < 500 and r.status_code not in (401, 403, 404, 408, 429):
+            if self.season and r.status_code in (400, 413, 422):
+                logging.error("[%s] Season batch refused (%s), isolating for retry", server_id, r.status_code)
+                return "invalid"
+            if not self.season and 400 <= r.status_code < 500 and r.status_code not in (401, 403, 404, 408, 429):
                 # Won't ever work, like a wrong server ID. Retrying would hold up every other server.
-                logging.error("[%s] ingest %s (dropping): %s", server_id, r.status_code, r.text[:200])
+                logging.error("[%s] ingest %s (dropping)", server_id, r.status_code)
                 return "done"
             self._retry_after = self._retry_seconds(r.headers.get("Retry-After", ""))
             if r.status_code == 403:
@@ -641,8 +699,14 @@ class Shipper:
         if type(accepted) is not int or not 0 <= accepted <= len(events):
             logging.error("Invalid acknowledgement from ingest endpoint")
             return "retry"
-        logging.info("[%s] accepted=%s dup=%s rej=%s", server_id, accepted,
-                     payload.get("duplicates", 0), payload.get("rejected", 0))
+        if self.season:
+            duplicates = payload.get("duplicates", 0)
+            if (type(duplicates) is not int or accepted + duplicates != len(events)
+                    or payload.get("rejected", 0) != 0):
+                logging.error("Incomplete acknowledgement from season ingest")
+                return "retry"
+        other = [n if type(n) is int else "?" for n in (payload.get("duplicates", 0), payload.get("rejected", 0))]
+        logging.info("[%s] accepted=%s dup=%s rej=%s", server_id, accepted, *other)
         return "done"
 
     def ship(self, server_id: str, events: List[dict]) -> None:
@@ -657,29 +721,37 @@ class Shipper:
         started = time.monotonic()
         sent_ok = started >= self._retry_at
         now = time.time()
-        if not sent_ok and (not self.population or now < self._prune_at):
+        if not sent_ok and (not (self.population or self.season) or now < self._prune_at):
             return
         cutoff = int(now * 1000) - POPULATION_MAX_AGE_MS
-        self._prune_at = now + 60
-        with self.queue.path.open("r", encoding="utf-8") as f:
+        self._prune_at = now + (3600 if self.season else 60)
+        with self.queue.path.open("r", encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
+        changed = False
         remaining: List[str] = []
         expired = 0
         for line in lines:
             stripped = line.strip()
             if not stripped:
                 continue
-            if not sent_ok and not self.population:
+            if not sent_ok and not (self.population or self.season):
                 remaining.append(stripped)
                 continue
             try:
                 batch = json.loads(stripped)
-            except json.JSONDecodeError:
+                events = batch["events"]
+                timed = self.population or self.season
+                if not isinstance(batch["serverId"], str) or not events or any(
+                        not isinstance(e, dict) or (timed and type(e["ts"]) is not int) for e in events):
+                    raise ValueError
+            except (ValueError, TypeError, KeyError):
                 logging.warning("dropping malformed queue line")
                 continue
-            if self.population:
-                events = batch["events"]
-                fresh = [event for event in events if event["ts"] >= cutoff]
+            if self.population or self.season:
+                if self.season:
+                    fresh = [event for event in events if season_expiry(event["ts"]) > now]
+                else:
+                    fresh = [event for event in events if event["ts"] >= cutoff]
                 expired += len(events) - len(fresh)
                 if not fresh:
                     continue
@@ -689,16 +761,28 @@ class Shipper:
             server_id = batch["serverId"]
             failures, retry_at = self._forbidden.get(server_id, (0, 0.0))
             # A slow upload can run past the retry time. Still don't jump ahead of a batch that's waiting.
-            if not sent_ok or started < retry_at:
+            # Seasons can have days to catch up on. A bit per round, so the scoreboard never waits on them.
+            enough = self.stopping() or (self.season and time.monotonic() - started > SEASON_FLUSH_SEC)
+            if not sent_ok or enough or started < retry_at or (self.season and now < batch.get("retryAt", 0)):
                 remaining.append(stripped)
                 continue
             result = self._post(server_id, batch["events"])
-            if result == "forbidden":
+            if result == "invalid":
+                # Bisect a refused batch. Keep even a single bad row on disk,
+                # but let unrelated uploads pass while an operator fixes it.
+                events = batch["events"]
+                size = max(1, (len(events) + 1) // 2)
+                delay = 3600 if len(events) == 1 else 30
+                for start in range(0, len(events), size):
+                    remaining.append(json.dumps(dict(serverId=server_id, events=events[start:start+size],
+                                                     retryAt=now + delay), separators=(",", ":")))
+                changed = True
+            elif result == "forbidden":
                 remaining.append(stripped)
                 if not failures:
                     logging.error("[%s] %s ingest 403: server not allowed for this key. "
                                   "Check the machine key. Batches queued for retry.",
-                                  server_id, "Population" if self.population else "PvP")
+                                  server_id, "Season" if self.season else "Population" if self.population else "PvP")
                 delay = self._retry_delay(failures + 1)
                 self._forbidden[server_id] = (failures + 1, time.monotonic() + delay)
             elif result == "retry":
@@ -713,9 +797,25 @@ class Shipper:
                 self._consecutive_failures = 0
                 self._retry_at = 0.0
         if expired:
-            logging.warning("Expired %d queued population readings older than seven days", expired)
-        if expired or len(remaining) != len(lines):
+            logging.warning("Expired %d queued %s summaries", expired, "season" if self.season else "population")
+        if changed or expired or len(remaining) != len(lines):
             self.queue.rewrite(remaining)
+
+
+def season_expiry(ts: int) -> float:
+    """First of the month, 13 months after this season ends. Same as season-calendar.ts."""
+    return season_windows.bounds(ts)[1] / 1000
+
+
+def season_source(line: str, clock: str) -> Optional[int]:
+    header = RE_HEADER.match(line)
+    if header:
+        try:
+            stamp = datetime(*map(int, header.groups()), tzinfo=timezone.utc)
+            return adm_timestamp(int(stamp.timestamp()) * 1000, clock)
+        except (ValueError, OverflowError, OSError):
+            pass
+    return None
 
 
 class Agent:
@@ -726,12 +826,18 @@ class Agent:
         self.state = load_state(self.state_path)
         self.queue = DiskQueue(Path(cfg.agent.queue_file))
         self.shipper = Shipper(cfg, self.queue)
+        self.season = None
+        if urlsplit(cfg.website.ingest_url).path == "/api/pvp/ingest" and cfg.website.ingest_url.endswith("/api/pvp/ingest"):
+            self.season = Shipper(cfg, DiskQueue(self.queue.path.with_suffix(".season.jsonl")), season=True)
         self.population = None
         if cfg.website.population_key:
             queue_path = self.queue.path.with_suffix(".population.jsonl")
             self.population = Shipper(cfg, DiskQueue(queue_path), population=True)
         self.parsers: Dict[str, AdmParser] = {}  # keyed by file path
         self._stop = False
+        for shipper in (self.shipper, self.population, self.season):
+            if shipper:
+                shipper.stopping = lambda: self._stop
 
     def stop(self, *_: object) -> None:
         logging.info("stop requested")
@@ -749,13 +855,13 @@ class Agent:
 
     def _scan_server(self, server: ServerCfg) -> None:
         adm_files = discover_adm_files(server)
-        if not adm_files:
-            return
-
+        clock = self.cfg.website.adm_clock
+        now = int(time.time() * 1000)
         events: List[dict] = []
         samples: List[dict] = []
-        cutoff = int(time.time() * 1000) - POPULATION_MAX_AGE_MS
-        for path in adm_files:
+        summaries: List[dict] = []
+        cutoff = now - POPULATION_MAX_AGE_MS
+        for path in adm_files or []:
             fs = self.state.files.get(str(path))
             offset = fs.offset if fs else 0
             try:
@@ -766,7 +872,27 @@ class Agent:
             if not lines and offset == new_offset:
                 continue
             parser = self._get_parser(server, path)
+            replay = self.state.seasons.setdefault(str(path), {"server": server.id}) if self.season else None
+            if replay is not None and offset and not replay.get("source"):
+                # Upgrading from v0.3.1. Keep the old scoreboard offset.
+                try:
+                    with path.open(encoding="utf-8-sig", errors="replace") as log:
+                        for _ in range(8):
+                            source = season_source(log.readline(4096), clock)
+                            if source:
+                                replay["source"] = source
+                                break
+                except OSError:
+                    logging.warning("[%s] Season header unavailable", server.id)
             for line in lines:
+                if replay is not None:
+                    try:
+                        self._season_line(parser, replay, line, summaries)
+                    except Exception:
+                        # Seasons are the extra. Skip this one and keep the scoreboard going.
+                        logging.exception("[%s] season tracking reset", server.id)
+                        self.state.seasons.pop(str(path), None)
+                        replay = None
                 if self.population:
                     sample = parser.population_sample(line, self.cfg.website.adm_clock)
                     if sample:
@@ -793,6 +919,119 @@ class Agent:
         if self.population:
             for start in range(0, len(samples), 96):
                 self.population.queue.enqueue(server.id, samples[start:start+96])
+        if self.season:
+            # Also close the last window if the file stopped growing or rotated.
+            for key, replay in list(self.state.seasons.items()):
+                if replay["server"] != server.id:
+                    continue
+                try:
+                    # A slightly slow server clock must not erase a hit between polls.
+                    watermark = max(replay.get("last", 0), now - 300000)
+                    self._due_deaths(replay, watermark, summaries)
+                    summaries.extend(season_windows.flush(replay.setdefault("windows", {}), now))
+                    season_events.prune(replay.setdefault("evidence", {}), watermark)
+                    if now - (replay.get("last") or replay.get("source") or 0) > 86400000:
+                        del self.state.seasons[key]
+                except Exception:
+                    logging.exception("[%s] season tracking reset", server.id)
+                    self.state.seasons.pop(key, None)
+            self.state.outbox.extend([server.id, row] for row in summaries)
+
+    def _queue_seasons(self) -> None:
+        """Runs after the state is saved. A crash in here just sends the same summaries twice, and the site skips those."""
+        outbox, now = self.state.outbox, time.time()
+        done = 0
+        while done < len(outbox):
+            # Bound the body even if someone used every weapon on the same day.
+            server_id, batch, size, end = outbox[done][0], [], 0, done
+            while end < len(outbox) and outbox[end][0] == server_id and len(batch) < 32:
+                row = outbox[end][1]
+                length = len(json.dumps(row)) + 1
+                if batch and size + length > 240_000:
+                    break
+                end += 1
+                if season_expiry(row["ts"]) > now:
+                    batch.append(row)
+                    size += length
+            try:
+                self.season.queue.enqueue(server_id, batch)
+            except OSError as e:
+                logging.error("Season queue can't be written, trying again next round: %s", type(e).__name__)
+                break
+            done = end
+        del outbox[:done]
+        if len(outbox) > OUTBOX_MAX:
+            logging.error("Dropping %d old season summaries", len(outbox) - OUTBOX_MAX)
+            del outbox[:-OUTBOX_MAX]
+
+    @staticmethod
+    def _due_deaths(replay: dict, now: int, summaries: List[dict], line: str = "") -> None:
+        pending = replay.get("pending")
+        if pending:
+            for at, death in season_events.due_deaths(replay["evidence"], pending, now, line):
+                summaries.extend(season_windows.add(replay.setdefault("windows", {}), replay["source"], at, [death]))
+
+    def _season_line(self, parser: AdmParser, replay: dict, line: str, summaries: List[dict]) -> None:
+        clock = self.cfg.website.adm_clock
+        if RE_HEADER.match(line):
+            self._due_deaths(replay, 10**15, summaries)
+            if replay.get("windows"):
+                summaries.extend(season_windows.flush(replay["windows"], 10**15))
+            replay.clear()
+            replay.update(server=parser.server.id, source=season_source(line, clock))
+            return
+        match = RE_TIME.match(line)
+        if not match or not replay.get("source"):
+            return
+        raw = parser._parse_time(*match.groups())
+        if raw is None:
+            return
+        ts = adm_timestamp(raw, clock)
+        if ts < replay["source"] or ts < 0:
+            return
+        replay["last"] = max(ts, replay.get("last", 0))
+        self._due_deaths(replay, ts, summaries, line)
+        census = RE_POPULATION.fullmatch(line)
+        if census:
+            replay["list"] = min(1000, int(census[4]))
+            return
+        entry = RE_PRESENT.fullmatch(line) if replay.get("list") else None
+        if entry:
+            replay["list"] -= 1
+            observations = [(entry[1], "present", {})]
+        else:
+            # A name we can't read only skips that player, not the rest of the list.
+            if line.endswith("#####"):
+                replay["list"] = 0
+            observations = season_events.observe(replay.setdefault("evidence", {}), line, ts,
+                                                 replay.setdefault("pending", {}))
+        if observations:
+            summaries.extend(season_windows.add(replay.setdefault("windows", {}), replay["source"], ts, observations))
+
+    def _checkpoint(self) -> None:
+        try:
+            for server in self.cfg.servers:
+                if self._stop:
+                    break
+                self._scan_server(server)
+        except Exception:
+            # A failed enqueue must not advance the in-memory file offset.
+            # Anything already queued can safely be replayed.
+            self.state = load_state(self.state_path)
+            self.parsers.clear()
+            raise
+        try:
+            save_state(self.state_path, self.state)
+        except OSError as e:
+            # Antivirus can hold the file for a second. We still know our place, so don't go back and send it all again.
+            logging.error("Progress not saved, trying again next round: %s", type(e).__name__)
+            return
+        if self.season:
+            try:
+                save_seasons(self.state_path, self.state)
+                self._queue_seasons()
+            except Exception as e:
+                logging.error("Season progress not saved, trying again next round: %s", type(e).__name__)
 
     def run(self) -> None:
         signal.signal(signal.SIGINT, self.stop)
@@ -806,14 +1045,12 @@ class Agent:
         self.shipper.flush()
         while not self._stop:
             try:
-                for server in self.cfg.servers:
-                    if self._stop:
-                        break
-                    self._scan_server(server)
-                save_state(self.state_path, self.state)
+                self._checkpoint()
                 self.shipper.flush()
                 if self.population:
                     self.population.flush()
+                if self.season:
+                    self.season.flush()
             except Exception:
                 logging.exception("scan cycle failed")
             for _ in range(self.cfg.agent.poll_interval_sec * 10):
@@ -821,6 +1058,8 @@ class Agent:
                     break
                 time.sleep(0.1)
         save_state(self.state_path, self.state)
+        if self.season:
+            save_seasons(self.state_path, self.state)
         logging.info("agent stopped cleanly")
 
 

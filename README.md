@@ -50,6 +50,7 @@ Log parser on each game machine ─┬─ player counts ► /api/population/inge
 - **Server roster:** [`src/lib/servers.ts`](src/lib/servers.ts) is the single list of servers. It also decides which machine's key may report for each one.
 - **Population:** the scheduled GitHub job queries every server. The log parser can send more accurate counts and takes priority when both exist. Missing readings stay missing and are never filled in.
 - **Scoreboard:** the parser sends kills and connections. Game IDs are replaced with short codes before anything is published.
+- [Private season replay](docs/season-replay.md) uses a separate queue and expiring counters for each signed-in player's story. The report covers privacy, cost estimates and the page contract.
 - **Log parser:** a small Windows program in [`parser/`](parser/README.md). It only makes outgoing HTTPS requests, so the game machines need no open ports.
 
 ## Run it locally
@@ -72,10 +73,10 @@ Open <http://localhost:3000>. Without Redis settings the site uses local files a
 | Variable | Needed for |
 |---|---|
 | `ADMIN_PASSWORD` | Signing in at `/admin` |
-| `CDN_SESSION_SECRET` | Signing the admin session. At least 32 random characters |
+| `CDN_SESSION_SECRET` | Signing the admin and Steam sessions. At least 32 random characters |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis storage. Required in production |
 | `CRON_SECRET` | Letting the scheduled job save population snapshots |
-| `PVP_INGEST_KEY_DAYZ_BOX`, `PVP_INGEST_KEY_FIVEM_BOX` | PvP events from each game machine |
+| `PVP_INGEST_KEY_DAYZ_BOX`, `PVP_INGEST_KEY_FIVEM_BOX` | PvP events and private season summaries from each game machine |
 | `POPULATION_INGEST_KEY_DAYZ_BOX`, `POPULATION_INGEST_KEY_FIVEM_BOX` | Player counts from each game machine. Optional |
 | `POPULATION_LOGS_FROM` | Recording when log-based counts took over. Optional |
 | `NEXT_PUBLIC_DISCORD_INVITE_URL`, `NEXT_PUBLIC_DISCORD_SUPPORT_CHANNEL_URL` | Discord links. Optional |
@@ -108,6 +109,12 @@ npm run build
 | `/api/population/snapshot` | GET, POST | `CRON_SECRET` |
 | `/api/population/ingest` | POST | Population key for that machine |
 | `/api/pvp/ingest` | POST | PvP key for that machine |
+| `/api/season/ingest` | POST | Scoped PvP key for that machine |
+| `/api/steam/login`, `/api/steam/return` | GET | Steam sign-in and the trip back |
+| `/api/steam/profile` | GET | Signed-in player's scoreboard stats |
+| `/api/steam/visibility`, `/api/steam/logout` | POST | Signed-in player can hide from the scoreboard, or sign out |
+| `/api/steam/season` | GET | Signed-in player's replay and available seasons |
+| `/api/steam/erase-season` | POST | Signed-in player can erase one or all retained seasons |
 | `/api/admin/auth` | GET, POST, DELETE | Staff sign-in status, sign-in and sign-out |
 
 ## Deployment

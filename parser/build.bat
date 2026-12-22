@@ -25,12 +25,13 @@ pip install pyinstaller
 if errorlevel 1 exit /b 1
 
 echo Running parser tests...
-python test_population.py
+python -m unittest discover
 if errorlevel 1 exit /b 1
 
 echo Building cdn-pvp-parser.exe...
 pyinstaller ^
   --onefile ^
+  --add-data "season-labels.json;." ^
   --name cdn-pvp-parser ^
   --console ^
   --clean ^

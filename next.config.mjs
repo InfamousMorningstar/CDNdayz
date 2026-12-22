@@ -10,8 +10,13 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // Steam puts their ID in the query string.
+  logging: { incomingRequests: { ignore: [/\/api\/steam\/return/] } },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/api/steam/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    ];
   },
   // Old links people might still have saved.
   async redirects() {

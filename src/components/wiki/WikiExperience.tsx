@@ -44,7 +44,7 @@ export function WikiExperience() {
 
       <div ref={switcher} className="manual-switcher">
         <div className="manual-shell">
-          <div role="group" aria-label="Select a mod manual">
+          <div role="group" className="tabs" aria-label="Select a mod manual">
             {manuals.map(({ id, label, icon: Icon }) => (
               <button key={id} type="button" aria-pressed={active === id} aria-controls="active-manual" onClick={() => selectManual(id)}>
                 <Icon size={17} aria-hidden="true" />{label}

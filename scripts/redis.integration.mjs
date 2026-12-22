@@ -96,7 +96,7 @@ afterEach(async () => {
   writes.clear();
 });
 
-const { getEvents, cachedLeaderboard } = await import('../src/lib/pvp-store.ts');
+const { getEvents, ingestEvents, countTraffic, cachedLeaderboard } = await import('../src/lib/pvp-store.ts');
 const { POST: ingestPvP } = await import('../src/app/api/pvp/ingest/route.ts');
 const stats = await import('../src/app/api/pvp/stats/route.ts');
 const peer = await import('../src/app/api/pvp/stats/route.ts?peer');
@@ -105,6 +105,8 @@ const { getSnapshots, saveSnapshot } = await import('../src/lib/population-store
 const { POST: ingestCounts } = await import('../src/app/api/population/ingest/route.ts');
 const { readCounts, saveCounts } = await import('../src/lib/population-engine.ts');
 const { POST: signIn } = await import('../src/app/api/admin/auth/route.ts');
+const { saveSeasonBatch, readSeason, eraseSeason } = await import('../src/lib/season-store.ts');
+const { retainedSeasons } = await import('../src/lib/season-calendar.ts');
 
 const serverId = 'namalsk';
 const server = { id: serverId, name: 'Namalsk' };
@@ -154,6 +156,39 @@ async function checkTTL(key, maximum) {
   assert.ok(seconds > 0 && seconds <= maximum + 10, `${key} TTL was ${seconds}s`);
 }
 
+test('season CAS, replay, comparison indexes, fixed expiry and erase marker survive Redis round trips', async () => {
+  const seasons = retainedSeasons(Date.now());
+  const season = seasons[1];
+  const id = 'A'.repeat(43) + '=';
+  const events = [0, 1, 2].map(i => {
+    const ts = season.start + i * 86400000;
+    return { playerId: id, source: ts, ts, last: ts + hour, bucket: ts + hour,
+      hours: { 0: 3600 }, counts: { sessions: 1 } };
+  });
+  const send = () => saveSeasonBatch(kv, { serverId, events });
+  const results = await concurrent(3, send);
+  assert.equal(results.reduce((n, r) => n + r.accepted, 0), 3);
+  const read = () => readSeason(kv, id, seasons, season, Date.now());
+  const view = await read();
+  assert.equal(view.totals.seconds, 10800);
+  assert.deepEqual(view.seasons, [season.id]);
+  assert.equal(view.percentiles, null);
+  const keys = [...writes].filter(k => k.startsWith('cdn:season:'));
+  assert.equal(keys.length, 3);
+  const maxTTL = (season.expires - Date.now()) / 1000;
+  for (const key of keys) await checkTTL(key, maxTTL);
+  const indexes = keys.filter(k => /:(kills|seconds)$/.test(k));
+  assert.equal(indexes.length, 2);
+  for (const index of indexes) assert.equal(await kv.zcard(index), 1);
+  await eraseSeason(kv, season, id);
+  assert.equal((await send()).accepted, 0);
+  assert.equal((await read()).empty, true);
+  for (const index of indexes) assert.equal(await kv.zcard(index), 0);
+  const player = keys.find(k => !indexes.includes(k));
+  assert.equal(await kv.hlen(player), 1);
+  await checkTTL(player, maxTTL);
+});
+
 test('empty history completes migration once and accepts a later first event', async t => {
   t.mock.method(Date, 'now', () => now);
   assert.deepEqual(await getEvents(serverId), []);
@@ -173,6 +208,14 @@ test('PvP preserves exact IDs and original bodies, orders by time and includes t
   assert.deepEqual(await getEvents(serverId, cutoff), rows.slice(1));
   assert.deepEqual(await getEvents(serverId, now), []);
   await checkSize(5);
+});
+
+test('traffic only returns totals from the last hour', async () => {
+  const left = { ...event('left'), kind: 'disconnect' };
+  await ingestEvents(serverId, [event('a'), event('a'), event('b'), left, event('old', now - hour), event('future', now + 1)]);
+  assert.deepEqual(await countTraffic(serverId, now), { joins: 2, leaves: 1 });
+  await ingestEvents(serverId, Array.from({ length: 500 }, (_, i) => event('extra' + i)));
+  assert.equal(await countTraffic(serverId, now), null);
 });
 
 test('20 overlapping PvP requests accept exactly the union of their batches', async t => {
@@ -363,7 +406,7 @@ test('concurrent snapshot collectors commit one slot and seal each hour only onc
   const raw = await kv.get(rawSnapshots);
   assert.deepEqual(raw.map(r => r.timestamp), [now - 2 * step, now - step, now]);
   const bucket = { serverId, serverName: 'Namalsk', hourStart: now, sumPlayers: 4, sampleCount: 1,
-    maxPlayers: 60, onlineCount: 1, offlineCount: 0, restartingCount: 0 };
+    maxPlayers: 60, onlineCount: 1, offlineCount: 0, restartingCount: 0, peak: 4, low: 4 };
   assert.deepEqual(await kv.get(current), bucket);
   assert.deepEqual(await kv.get(sealed), [{ ...bucket, hourStart: now - hour, sumPlayers: 8,
     sampleCount: 2, onlineCount: 2 }]);
@@ -372,7 +415,7 @@ test('concurrent snapshot collectors commit one slot and seal each hour only onc
   // Pretend time moved on, so the old hour replaces both readings.
   await kv.set(rawSnapshots, raw.slice(-1));
   const history = await getSnapshots(serverId, now - hour);
-  assert.deepEqual(history, [{ ...raw[0], timestamp: now - hour, hourly: true, samples: 2 }, raw[2]]);
+  assert.deepEqual(history, [{ ...raw[0], timestamp: now - hour, hourly: true, samples: 2, peak: 4, low: 4 }, raw[2]]);
 });
 
 test('ADM readings replace overlapping query slots and summaries without double counting', async t => {
@@ -387,7 +430,7 @@ test('ADM readings replace overlapping query slots and summaries without double 
   const read = async () => (await getSnapshots(serverId, at)).map(r => [r.timestamp, r.playerCount, !!r.hourly]);
   assert.deepEqual(await read(), [[at + 1000, 9, false], [at + step, 3, false], [now, 3, false]]);
   clock += week;
-  assert.deepEqual(await read(), [[at, 9, true], [now, 3, false]]);
+  assert.deepEqual(await read(), [[at, 3.5, true], [now, 3, false]]);
 });
 
 test('late and out-of-order counts update only newer slots and rebuild the hourly statistics', async t => {

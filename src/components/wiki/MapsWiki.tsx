@@ -192,7 +192,7 @@ export default function MapsWiki() {
             ))}
           </div>
         </header>
-        <div className="atlas-mode" role="group" aria-label="Map view">
+        <div className="atlas-mode tabs" role="group" aria-label="Map view">
           <button type="button" aria-pressed={!interactive} onClick={() => setInteractive(false)}><BookOpen size={16} /> Walkthroughs</button>
           <button type="button" aria-pressed={interactive} onClick={() => setInteractive(true)}><MapIcon size={16} /> Interactive map</button>
         </div>

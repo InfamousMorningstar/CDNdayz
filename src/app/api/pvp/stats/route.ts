@@ -6,12 +6,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getEvents,
-  getStoreInfo,
   cachedLeaderboard,
   pvpServerIds,
 } from '@/lib/pvp-store';
 import { publicPlayerId } from '@/lib/session';
-import { aggregate, periodCutoff, formatAIDisplayName } from '@/lib/pvp-aggregate';
+import { aggregate, periodCutoff, combatantName } from '@/lib/pvp-aggregate';
+import { hiddenPlayers, leaderboardScope } from '@/lib/pvp-visibility';
 import type { LeaderboardPeriod, LongestShotRecord, PvPEvent } from '@/types/pvp';
 
 const VALID_PERIODS: LeaderboardPeriod[] = ['daily', 'weekly', 'monthly', 'alltime'];
@@ -42,6 +42,7 @@ function buildRoster(agg: ReturnType<typeof aggregate>) {
 async function computeLeaderboard(
   period: LeaderboardPeriod,
   now: number,
+  hidden: ReadonlySet<string>,
 ): Promise<LeaderboardPayload> {
   const cutoff = periodCutoff(period, now);
 
@@ -51,14 +52,14 @@ async function computeLeaderboard(
   const allEvents: PvPEvent[] = perServer.flat();
 
   // Everything, AI included.
-  const agg = aggregate(allEvents, period, now);
+  const agg = aggregate(allEvents, period, now, { hidden });
   const ranked = buildRoster(agg);
 
   // Players only. Keep the connects though, playtime needs them.
   const pvpOnlyEvents = allEvents.filter(
     (e) => e.kind !== 'kill' || (!e.killerIsAI && !e.victimIsAI),
   );
-  const aggPvPOnly = aggregate(pvpOnlyEvents, period, now);
+  const aggPvPOnly = aggregate(pvpOnlyEvents, period, now, { hidden });
   const rankedPvPOnly = buildRoster(aggPvPOnly);
 
   // Longest shots, ranked separately from kills.
@@ -85,8 +86,8 @@ async function computeLeaderboard(
       id: e.id,
       ts: e.ts,
       serverId: e.serverId,
-      killerName: e.killerIsAI ? formatAIDisplayName(e.killerFaction) : (e.killerName ?? 'Unknown'),
-      victimName: e.victimIsAI ? formatAIDisplayName(e.victimFaction) : (e.victimName ?? 'Unknown'),
+      killerName: combatantName(e, 'killer', hidden),
+      victimName: combatantName(e, 'victim', hidden),
       weapon: e.weapon ?? 'Unknown',
       distance: typeof e.distance === 'number' ? e.distance : null,
       headshot: e.headshot === true,
@@ -113,11 +114,6 @@ async function computeLeaderboard(
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  if (getStoreInfo().backend === 'unavailable') {
-    return NextResponse.json({ error: 'PvP storage unavailable' }, {
-      status: 503, headers: { 'Cache-Control': 'no-store' },
-    });
-  }
   const periodParam = req.nextUrl.searchParams.get('period') ?? 'weekly';
   const period: LeaderboardPeriod = VALID_PERIODS.includes(periodParam as LeaderboardPeriod)
     ? (periodParam as LeaderboardPeriod)
@@ -130,10 +126,22 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // The limit doesn't change what gets cached, only how much we send back.
   let cacheHit = true;
-  const payload = await cachedLeaderboard(period, () => {
-    cacheHit = false;
-    return computeLeaderboard(period, Date.now());
-  });
+  let payload: LeaderboardPayload;
+  try {
+    const hidden = await hiddenPlayers();
+    const scope = leaderboardScope(period, hidden);
+    payload = await cachedLeaderboard(scope, async () => {
+      cacheHit = false;
+      const data = await computeLeaderboard(period, Date.now(), hidden);
+      // Someone could have hidden their name while we read the logs.
+      if (scope !== leaderboardScope(period, await hiddenPlayers())) throw new Error('Visibility changed');
+      return data;
+    });
+  } catch {
+    return NextResponse.json({ error: 'PvP storage unavailable' }, {
+      status: 503, headers: { 'Cache-Control': 'no-store' },
+    });
+  }
 
   const body = {
     period,
@@ -144,9 +152,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   return NextResponse.json(body, {
     headers: {
-      // Let Vercel answer most of these. People get the last copy right away while
-      // a new one loads behind it.
-      'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+      // Don't keep showing old names while the next copy loads.
+      'Cache-Control': 'public, max-age=0, s-maxage=60, must-revalidate',
       'x-leaderboard-cache': cacheHit ? 'hit' : 'miss',
       'x-leaderboard-age': String(Math.max(0, Date.now() - payload.generatedAt)),
     },

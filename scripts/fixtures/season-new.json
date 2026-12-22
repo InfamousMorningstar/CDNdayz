@@ -1,0 +1,145 @@
+{
+  "season": "2026-winter",
+  "start": 1796083200000,
+  "end": 1803859200000,
+  "expires": 1838160000000,
+  "inProgress": true,
+  "empty": false,
+  "seasons": [
+    "2026-winter"
+  ],
+  "since": 1799701200000,
+  "last": 1799701587000,
+  "totals": {
+    "seconds": 387,
+    "days": 1,
+    "sessions": 1,
+    "finished": 1,
+    "kills": 0,
+    "playerKills": 0,
+    "aiKills": 0,
+    "headshots": 0,
+    "headshotRate": null,
+    "distantKills": 0,
+    "deaths": 0,
+    "knockouts": 0,
+    "recoveries": 0,
+    "placements": null,
+    "builds": null
+  },
+  "hoursUtc": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    387,
+    0,
+    0
+  ],
+  "calendar": [
+    {
+      "day": "2027-01-11",
+      "seconds": 387,
+      "kills": 0,
+      "deaths": 0
+    }
+  ],
+  "streak": {
+    "longest": 1,
+    "end": "2027-01-11",
+    "current": 0
+  },
+  "worstDay": null,
+  "servers": [
+    {
+      "serverId": "namalsk",
+      "seconds": 387,
+      "sessions": 1,
+      "kills": 0,
+      "deaths": 0,
+      "samples": null,
+      "placements": null,
+      "builds": null
+    }
+  ],
+  "mostPlayed": {
+    "serverId": "namalsk",
+    "seconds": 387,
+    "sessions": 1,
+    "kills": 0,
+    "deaths": 0,
+    "samples": null,
+    "placements": null,
+    "builds": null
+  },
+  "causes": {},
+  "animals": {},
+  "assists": {},
+  "examples": {},
+  "taken": {},
+  "dealt": {},
+  "ammoTaken": {},
+  "ammoDealt": {},
+  "weapons": [],
+  "favouriteWeapon": null,
+  "longestShot": null,
+  "factions": {},
+  "placed": null,
+  "built": null,
+  "longestLife": null,
+  "shortestLife": null,
+  "firstKill": null,
+  "longestRecovery": null,
+  "best": {
+    "at": 1799701587000,
+    "seconds": 387,
+    "kills": 0,
+    "deaths": 0
+  },
+  "longestSession": {
+    "at": 1799701587000,
+    "seconds": 387,
+    "kills": 0,
+    "deaths": 0
+  },
+  "first": {
+    "connect": 1799701200000
+  },
+  "style": {
+    "style": null,
+    "axes": {
+      "pvp": null,
+      "range": null,
+      "headshots": null,
+      "recovery": null,
+      "night": null
+    },
+    "facts": []
+  },
+  "moments": [
+    {
+      "type": "firstConnect",
+      "at": 1799701200000,
+      "facts": {}
+    }
+  ],
+  "percentiles": null,
+  "change": null
+}

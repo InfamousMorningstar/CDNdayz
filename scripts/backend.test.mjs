@@ -21,7 +21,7 @@ for (const name of Object.keys(machineKeys)) delete process.env[name];
 process.env.PVP_INGEST_KEY = 'pvp-test';
 process.env.CRON_SECRET = 'snapshot-test';
 
-const fakeKV = 'data:text/javascript,export const kv = new Map()';
+const fakeKV = 'data:text/javascript,export const kv = new Map(); kv.mget = (...keys) => keys.map(k => kv.get(k))';
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier === '@vercel/kv' && context.parentURL.includes('/src/lib/')) return next(fakeKV, context);

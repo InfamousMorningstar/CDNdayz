@@ -57,10 +57,13 @@ redis.call('SET', KEYS[2], 'pending')
 return 1
 `;
 
-async function eventKeys(kv: VercelKV, serverId: string) {
+function eventIndex(serverId: string) {
   const prefix = `${KV_KEY_PREFIX}{${serverId}}`;
-  const keys = [prefix + ':index', prefix + ':bodies'];
-  const marker = prefix + ':migration';
+  return { keys: [prefix + ':index', prefix + ':bodies'], marker: prefix + ':migration' };
+}
+
+async function eventKeys(kv: VercelKV, serverId: string) {
+  const { keys, marker } = eventIndex(serverId);
   const claim = () => kv.eval<[], number>(NEEDS_MIGRATION, [keys[0], marker, marker + ':lock'], []);
   let state = await claim();
   while (state === -1) {
@@ -116,6 +119,21 @@ export async function getEvents(serverId: string, sinceTs = 0): Promise<PvPEvent
 
   const [index, bodies] = await eventKeys(kv, serverId);
   const ids = await kv.zrange<string[]>(index, sinceTs, '+inf', { byScore: true });
+  return loadBodies(kv, bodies, ids);
+}
+
+// Looking at a profile shouldn't start an import or wait on a migration lock.
+export async function profileEvents(kv: VercelKV, serverId: string): Promise<PvPEvent[]> {
+  const { keys: [index, bodies], marker } = eventIndex(serverId);
+  const state = await kv.get<string>(marker);
+  if (state === 'pending') throw new Error('Import in progress');
+  const ids = await kv.zrange<string[]>(index, -MAX_EVENTS_PER_SERVER, -1);
+  if (state || ids.length) return loadBodies(kv, bodies, ids);
+  const legacy = await kv.get<unknown[]>(KV_KEY_PREFIX + serverId) ?? [];
+  return legacy.slice(-MAX_EVENTS_PER_SERVER).map(e => parsePvPEvent(e, serverId)).filter(e => e !== null);
+}
+
+async function loadBodies(kv: VercelKV, bodies: string, ids: string[]) {
   const events: PvPEvent[] = [];
   for (let i = 0; i < ids.length; i += 1000) {
     const batch = ids.slice(i, i + 1000);
@@ -125,6 +143,40 @@ export async function getEvents(serverId: string, sinceTs = 0): Promise<PvPEvent
     }
   }
   return events;
+}
+
+// Keep the names and IDs in Redis. Skip an oversized hour instead of counting half of it.
+const COUNT_TRAFFIC = `
+local ids = redis.call('ZRANGEBYSCORE', KEYS[1], ARGV[1], ARGV[2], 'LIMIT', 0, 501)
+if #ids == 0 or #ids > 500 then return {0, 0} end
+local joins, leaves = 0, 0
+for _,body in ipairs(redis.call('HMGET', KEYS[2], unpack(ids))) do
+  if not body then return {0, 0} end
+  local event = cjson.decode(body)
+  if event.kind == 'connect' then joins = joins + 1 end
+  if event.kind == 'disconnect' then leaves = leaves + 1 end
+end
+return {joins, leaves}
+`;
+
+export async function countTraffic(serverId: string, now: number) {
+  const since = now - 3_600_000;
+  const kv = await getKV();
+  let joins = 0, leaves = 0;
+  if (kv) {
+    const prefix = `${KV_KEY_PREFIX}{${serverId}}`;
+    [joins, leaves] = await kv.eval<number[], [number, number]>(
+      COUNT_TRAFFIC, [prefix + ':index', prefix + ':bodies'], [since + 1, now],
+    );
+  } else {
+    const events = (memoryStore.get(serverId) ?? []).filter(e => e.ts > since && e.ts <= now);
+    if (events.length > 500) return null;
+    for (const event of events) {
+      if (event.kind === 'connect') joins++;
+      if (event.kind === 'disconnect') leaves++;
+    }
+  }
+  return joins || leaves ? { joins, leaves } : null;
 }
 
 // The saved leaderboard. v2 because the old ones could have game IDs in them.
@@ -160,7 +212,7 @@ export async function cachedLeaderboard<T>(period: string, compute: () => Promis
       // The lock runs out by itself, so if whoever had it crashed the next one takes over.
       let delay = 100;
       while (!await kv.set(lock, '1', { nx: true, ex: 15 })) {
-        const stale = await getCachedLeaderboard<T>(period, 5 * 60_000);
+        const stale = await getCachedLeaderboard<T>(period, 90_000);
         if (stale) return stale;
         await new Promise(resolve => setTimeout(resolve, delay));
         delay = Math.min(1000, delay * 2);
@@ -208,9 +260,9 @@ async function setCachedLeaderboard<T>(
   if (kv) {
     // Show the new one now even if the next refresh has to wait.
     try {
-      await kv.set(key, entry);
-    } catch (err) {
-      console.error(`[pvp-store] Failed to cache leaderboard "${period}":`, err);
+      await kv.set(key, entry, { ex: 120 });
+    } catch {
+      console.error('[pvp-store] Failed to cache leaderboard');
     }
     return;
   }

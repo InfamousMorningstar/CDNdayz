@@ -136,9 +136,9 @@ body {
 .v2-nav {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   align-items: center;
-  width: clamp(480px, 44vw, 590px);
+  width: clamp(540px, 54vw, 744px);
   height: var(--v2-nav-height);
 }
 
@@ -177,19 +177,25 @@ body {
   transform: translateX(calc(var(--bearing, var(--active-bearing, 50%)) - 50%));
   transition: transform 240ms var(--ease-out);
 }
-.v2-nav:has(> a:nth-child(1)[aria-current]) + .v2-compass { --active-bearing: 12.5%; }
-.v2-nav:has(> a:nth-child(2)[aria-current]) + .v2-compass { --active-bearing: 37.5%; }
-.v2-nav:has(> a:nth-child(3)[aria-current]) + .v2-compass { --active-bearing: 62.5%; }
-.v2-nav:has(.v2-dropdown [aria-current]) + .v2-compass { --active-bearing: 87.5%; }
-.v2-nav:has(> a:nth-child(1):focus-visible) + .v2-compass { --bearing: 12.5%; }
-.v2-nav:has(> a:nth-child(2):focus-visible) + .v2-compass { --bearing: 37.5%; }
-.v2-nav:has(> a:nth-child(3):focus-visible) + .v2-compass { --bearing: 62.5%; }
-.v2-nav:has(button:focus-visible, button[aria-expanded="true"]) + .v2-compass { --bearing: 87.5%; }
+.v2-nav:has(> a:nth-child(1)[aria-current]) + .v2-compass { --active-bearing: calc(100% * 0.5 / 6); }
+.v2-nav:has(> a:nth-child(2)[aria-current]) + .v2-compass { --active-bearing: calc(100% * 1.5 / 6); }
+.v2-nav:has(> a:nth-child(3)[aria-current]) + .v2-compass { --active-bearing: calc(100% * 2.5 / 6); }
+.v2-nav:has(> a:nth-child(4)[aria-current]) + .v2-compass { --active-bearing: calc(100% * 3.5 / 6); }
+.v2-nav:has(> .five-link[aria-current]) + .v2-compass { --active-bearing: calc(100% * 5.5 / 6); }
+.v2-nav:has(.v2-dropdown [aria-current]) + .v2-compass { --active-bearing: calc(100% * 4.5 / 6); }
+.v2-nav:has(> a:nth-child(1):focus-visible) + .v2-compass { --bearing: calc(100% * 0.5 / 6); }
+.v2-nav:has(> a:nth-child(2):focus-visible) + .v2-compass { --bearing: calc(100% * 1.5 / 6); }
+.v2-nav:has(> a:nth-child(3):focus-visible) + .v2-compass { --bearing: calc(100% * 2.5 / 6); }
+.v2-nav:has(> a:nth-child(4):focus-visible) + .v2-compass { --bearing: calc(100% * 3.5 / 6); }
+.v2-nav:has(> .five-link:focus-visible) + .v2-compass { --bearing: calc(100% * 5.5 / 6); }
+.v2-nav:has(button:focus-visible, button[aria-expanded="true"]) + .v2-compass { --bearing: calc(100% * 4.5 / 6); }
 @media (hover: hover) {
-  .v2-nav:has(> a:nth-child(1):hover) + .v2-compass { --bearing: 12.5%; }
-  .v2-nav:has(> a:nth-child(2):hover) + .v2-compass { --bearing: 37.5%; }
-  .v2-nav:has(> a:nth-child(3):hover) + .v2-compass { --bearing: 62.5%; }
-  .v2-nav:has(.v2-resource-menu:hover) + .v2-compass { --bearing: 87.5%; }
+  .v2-nav:has(> a:nth-child(1):hover) + .v2-compass { --bearing: calc(100% * 0.5 / 6); }
+  .v2-nav:has(> a:nth-child(2):hover) + .v2-compass { --bearing: calc(100% * 1.5 / 6); }
+  .v2-nav:has(> a:nth-child(3):hover) + .v2-compass { --bearing: calc(100% * 2.5 / 6); }
+  .v2-nav:has(> a:nth-child(4):hover) + .v2-compass { --bearing: calc(100% * 3.5 / 6); }
+  .v2-nav:has(> .five-link:hover) + .v2-compass { --bearing: calc(100% * 5.5 / 6); }
+  .v2-nav:has(.v2-resource-menu:hover) + .v2-compass { --bearing: calc(100% * 4.5 / 6); }
 }
 
 .v2-nav > a,
@@ -217,6 +223,31 @@ body {
 .v2-resource-menu:has([aria-current]) button > svg:first-child { color: var(--v2-accent); }
 .v2-nav button > svg:last-child { transition: transform 180ms ease; }
 .v2-nav button[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+@media (max-width: 1359px) { .v2-nav :is(a, button) > svg:first-child:not(.five-sign, .v2-dropdown *) { display: none; } }
+
+/* FiveM is the odd one out on purpose. It's a neon sign, off until you hover it. */
+.five-sign { width: 3.35rem; overflow: visible; }
+.five-link .five-sign g { stroke-width: 7.5; }
+.five-link { --neon: drop-shadow(0 0 1px #32ffd0) drop-shadow(0 0 4px #00bd93) drop-shadow(0 0 9px #008975); }
+@media (max-width: 1040px) { .five-sign { width: 2.7rem; } }
+.v2-header .five-link:is(:focus-visible, [aria-current]) .five-sign { color: #e6fff9; filter: var(--neon); }
+html:not(.dark) .v2-header .five-link:is(:focus-visible, [aria-current]) .five-sign { color: #00654f; }
+.v2-nav:has(.five-link:is(:focus-visible, [aria-current])) + .v2-compass { --v2-accent: #5fe06a; }
+@media (hover: hover) {
+  .v2-nav .five-link:hover .five-sign { color: #e6fff9; filter: var(--neon); }
+  html:not(.dark) .v2-nav .five-link:hover .five-sign { color: #00654f; }
+  .v2-nav:has(.five-link:hover) + .v2-compass { --v2-accent: #5fe06a; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .v2-nav .five-link:hover .five-sign { animation: neon-on 580ms linear; }
+}
+/* Catches once like a real tube, then stays on. */
+@keyframes neon-on {
+  0% { opacity: .5; filter: none; }
+  32%, 100% { opacity: 1; filter: var(--neon); }
+  54% { opacity: .78; }
+}
+
 .v2-dropdown a[aria-current] {
   background: var(--v2-subtle);
   color: var(--v2-ink);
@@ -520,7 +551,13 @@ body {
 .v2-server-page { padding-block: calc(var(--v2-nav-height) + clamp(42px, 6vw, 88px) + env(safe-area-inset-top, 0px)) 80px; }
 .v2-server-views { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--v2-subtle); border: 1px solid var(--v2-line); margin-bottom: 22px; }
 .v2-server-views button { display: inline-flex; gap: 7px; min-height: 38px; align-items: center; padding: 5px 13px; border-radius: 8px; color: var(--v2-muted); font-size: .92rem; font-weight: 635; }
-.v2-server-views button[aria-pressed="true"] { color: var(--v2-ink); background: var(--v2-surface); box-shadow: 0 1px 3px #0002; }
+.v2-server-views button[aria-pressed="true"] { color: var(--v2-ink); --pill: var(--v2-surface); }
+
+/* The highlight is its own layer so it can slide from tab to tab (MainContent). */
+.tabs > button { position: relative; isolation: isolate; z-index: 1; transition: color 260ms ease; }
+.tabs > button[aria-pressed="true"] { z-index: 0; }
+.tabs > button::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+.tabs > button[aria-pressed="true"]::before { background: var(--pill); box-shadow: 0 1px 3px #0002; }
 
 .v2-directory-filters { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 16px; }
 .v2-search,
@@ -717,6 +754,10 @@ body {
   }
   .v2-menu-main a { min-height: 62px; gap: 16px; font-size: 1.65rem; font-weight: 710; letter-spacing: -.04em; color: var(--v2-ink); }
   .v2-menu-main svg { width: 23px; height: 23px; stroke-width: 1.6; }
+  .v2-menu-main .five-link { justify-content: space-between; }
+  .v2-menu-main .five-link .five-sign { width: 5.1rem; height: auto; color: #e6fff9; filter: var(--neon); }
+  html:not(.dark) .v2-menu-main .five-link .five-sign { color: #00654f; }
+  .v2-menu-main small { font-size: .86rem; font-weight: 590; letter-spacing: 0; color: var(--glass-text); }
   .v2-menu-resources {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 45%)), 1fr));
@@ -726,6 +767,7 @@ body {
     padding-top: 12px;
   }
   .v2-menu-resources a:nth-last-child(-n+2) { margin-top: 14px; justify-content: center; }
+  .v2-menu-resources a:nth-last-child(2) { grid-column-start: 1; }
   .v2-menu-resources a:nth-last-child(2) { background: var(--v2-subtle); color: var(--v2-ink); }
   .v2-mobile-nav a[aria-current] { background: var(--v2-subtle); color: var(--v2-accent); }
   .v2-mobile-nav .v2-menu-discord { justify-content: center; color: white; background: #b63232; font-weight: 670; min-height: 52px; font-size: 1rem; }

@@ -1,0 +1,58 @@
+{
+  "causes": [
+    "player", "ai", "infected", "animal", "fall", "barbedWire", "suicide",
+    "respawn", "dehydration", "starvation", "bleeding", "unknown"
+  ],
+  "evidence": ["explicit", "fatalHit", "recentHit", "stats", "unknown"],
+  "animals": [
+    "Wolf", "Bear", "Brown Bear", "Polar Bear", "Boar", "Wild Boar", "Deer",
+    "Stag", "Cow", "Bull", "Goat", "Sheep", "Pig", "Chicken", "Fox",
+    "Sasquatch", "Huffys Cocaine Bear T1", "Huffys Cocaine Bear T2", "Huffys Cocaine Bear T3", "other"
+  ],
+  "zones": [
+    "Head", "Brain", "Neck", "Torso", "Pelvis", "Spine", "Heart", "Liver", "Lungs",
+    "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand",
+    "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftUpLeg", "RightUpLeg",
+    "LeftShoulder", "RightShoulder", "LeftKnee", "RightKnee", "other"
+  ],
+  "factions": [
+    "Civilian", "West", "East", "Raiders", "Resistance", "Mercenaries", "Shamans",
+    "Bandits", "Guards", "InvincibleGuards", "Observers", "Passive", "InvincibleObservers",
+    "InvinciblePassive", "Survivors", "Military", "Hunters", "Police", "Cultists", "other"
+  ],
+  "ammo": [
+    "Bullet_22", "Bullet_380", "Bullet_357", "Bullet_45ACP", "Bullet_9x19", "Bullet_9x39",
+    "Bullet_9x39AP", "Bullet_556x45", "Bullet_556x45Tracer", "Bullet_545x39", "Bullet_545x39Tracer",
+    "Bullet_762x39", "Bullet_762x39Tracer", "Bullet_762x54", "Bullet_762x54Tracer",
+    "Bullet_308Win", "Bullet_308WinTracer", "Bullet_338LM", "Bullet_Expansion_338",
+    "Bullet_12GaugePellets", "Bullet_12GaugeSlug", "Bullet_12GaugeRubberSlug",
+    "Bolt_Steel", "Bolt_Improvised", "Bolt_ImprovisedFletched", "Grenade_40mm_Explosive",
+    "MeleeFist", "MeleeFist_Heavy", "MeleeBlunt", "MeleeSharp", "MeleeKnife", "MeleeAxe",
+    "MeleeWolf", "MeleeBear", "MeleeZombie", "MeleeZombieFemale", "MeleeZombieMale",
+    "MeleeInfected", "MeleeSoldierInfected", "MeleeZombieSoldier", "MeleeHeavyInfected",
+    "MeleeLightInfected", "MeleeSasquatch", "FallDamageHealth", "FallDamage",
+    "ExpansionBarbedWire", "BarbedWire", "BarbedWireHit", "other"
+  ],
+  "weapons": [
+    "FN SCAR SSR", "Anzio 20mm", "AWM", "AWP", "AWP | Lilium", "M24", "SWORD Mk18 Mjolnir",
+    "OTs-14 «Groza»", "Springfield Armory M1A", "M4", "M4-A1", "M4A1", "AK", "AKM",
+    "AK-74", "AK-101", "AKS-74U", "KA-M", "KA-74", "KA-101", "KAS-74U", "M16-A2",
+    "AUR A1", "AUR AX", "LE-MAS", "LAR", "DMR", "SVAL", "VSS", "VSD", "SVD", "VS-89",
+    "SKS", "SK 59/66", "Mosin 91/30", "Mosin 9130", "CR-527", "CR-550 Savanna", "SSG 82",
+    "M70 Tundra", "Blaze", "Pioneer", "BK-18", "Sporter 22", "Repeater Carbine", "Crossbow",
+    "M79", "BK-43", "BK-133", "Vaiga", "SG5-K", "USG-45", "Bizon", "CR-61 Skorpion",
+    "IJ-70", "CR-75", "Mlock-91", "FX-45", "Kolt 1911", "MK II", "Derringer", "Revolver",
+    "Deagle", "Longhorn", "P1", "MeleeFist", "Brass Knuckles", "Steak Knife", "Hunting Knife",
+    "Combat Knife", "Kitchen Knife", "Stone Knife", "Bone Knife", "Machete", "Hatchet",
+    "Splitting Axe", "Firefighter Axe", "Sledgehammer", "Shovel", "Crowbar", "Baseball Bat",
+    "Nailed Baseball Bat", "Pickaxe", "Pipe Wrench", "Land Mine", "Frag Grenade", "Claymore", "other"
+  ],
+  "items": [
+    "Workbench Kit", "Workbench", "Fence Kit", "Watchtower Kit", "Flag Pole Kit", "Shelter Kit",
+    "Tripwire", "Land Mine", "Bear Trap", "Claymore", "Fireplace", "Medium Tent", "Large Tent",
+    "Car Tent", "Canopy Tent", "Barrel", "Wooden Crate", "Garden Plot", "Sea Chest", "Base",
+    "Fence", "Gate", "Flag Pole", "Watchtower", "Platform", "Stairs", "Roof", "Wall", "Door",
+    "Floor", "Foundation", "Ramp", "Lower Frame", "Upper Frame", "Lower Wall", "Upper Wall",
+    "Lower Wooden Wall", "Upper Wooden Wall", "Lower Metal Wall", "Upper Metal Wall", "other"
+  ]
+}

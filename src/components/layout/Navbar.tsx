@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Hammer, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Compass, Crosshair,
-  Map, Moon, Package, RadioTower, RefreshCw, ScrollText, HeartHandshake,
+  Map, Moon, Mountain, Package, RadioTower, RefreshCw, ScrollText, HeartHandshake,
   Sun, TentTree, Wrench,
 } from 'lucide-react';
+import { FiveM } from '@/components/layout/FiveM';
 import { BootScreen } from '@/components/layout/BootScreen';
 import { Wordmark } from '@/components/layout/Wordmark';
 import { useTheme } from '@/components/layout/ThemeProvider';
@@ -18,16 +19,17 @@ import { DISCORD_INVITE_URL } from '@/lib/links';
 const mainLinks = [
   { href: '/servers', label: 'Servers', icon: RadioTower },
   { href: '/events', label: 'Events', icon: CalendarDays },
+  { href: '/wipe-info', label: 'Wipes', icon: RefreshCw },
   { href: '/rules', label: 'Rules', icon: ScrollText },
 ];
 
 const resourceLinks = [
+  { href: '/profile', label: 'Your season', icon: Mountain },
   { href: '/new-player', label: 'New player guide', icon: TentTree },
   { href: '/maps', label: 'Maps', icon: Map },
   { href: '/terje-wiki', label: 'Mod wiki', icon: BookOpen },
   { href: '/planner', label: 'Base planner', icon: Hammer },
   { href: '/features', label: 'Server mods', icon: Package },
-  { href: '/wipe-info', label: 'Wipe schedule', icon: RefreshCw },
   { href: '/dayz-error-codes', label: 'Error help', icon: Wrench },
   { href: '/pvp-scoreboard', label: 'PvP scoreboard', icon: Crosshair },
   { href: '/store', label: 'Support CDN', icon: HeartHandshake },
@@ -183,7 +185,14 @@ export function Navbar() {
         </Link>
       ));
     }
+    const fivem = (mobile = false) => (
+      <Link href="/fivem" className="five-link" aria-label="FiveM, coming soon" prefetch={mobile ? false : undefined}
+        aria-current={pathname === '/fivem' ? 'page' : undefined} onClick={() => setOpenMenu(null)}>
+        <FiveM />{mobile && <small>Coming soon</small>}
+      </Link>
+    );
     return {
+      fivem: fivem(), mobileFivem: fivem(true),
       main: render(mainLinks), resources: render(resourceLinks),
       mobileMain: render(mainLinks, true), mobileResources: render(resourceLinks, true),
     };
@@ -222,6 +231,7 @@ export function Navbar() {
               {links.resources}
             </div>
           </div>
+          {links.fivem}
         </nav>
         <span className="v2-compass" aria-hidden="true"><span className="v2-compass-ticks" /></span>
         <div className="v2-header-actions">
@@ -273,7 +283,7 @@ export function Navbar() {
           <div className="v2-menu-links">
             <div className="v2-menu-scroll">
               <div className="v2-shell">
-                <div className="v2-menu-main">{links.mobileMain}</div>
+                <div className="v2-menu-main">{links.mobileMain}{links.mobileFivem}</div>
                 <div className="v2-menu-resources">
                   {links.mobileResources}
                   <DiscordLink className="v2-menu-discord" href={DISCORD_INVITE_URL} onClick={() => setOpenMenu(null)}>

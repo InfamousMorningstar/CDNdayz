@@ -16,9 +16,10 @@ export function formatAIDisplayName(faction?: string): string {
   return faction ? `AI (${faction})` : 'AI';
 }
 
-function victimDisplay(ev: PvPEvent): string {
-  if (ev.victimIsAI) return formatAIDisplayName(ev.victimFaction);
-  return ev.victimName ?? 'Unknown';
+export function combatantName(ev: PvPEvent, side: 'killer' | 'victim', hidden?: ReadonlySet<string>) {
+  if (ev[`${side}IsAI`]) return formatAIDisplayName(ev[`${side}Faction`]);
+  const id = ev[`${side}Id`];
+  return id && hidden?.has(id) ? 'Hidden player' : ev[`${side}Name`] ?? 'Unknown';
 }
 
 // Nobody's done anything for a while, so count them as offline.
@@ -36,6 +37,7 @@ interface MutablePlayer {
   playtimeMs: number;
   lastSeenTs: number;
   openSessionStart: number | null;
+  serverId: string;
   longestShot: number;
   longestShotWeapon?: string;
   longestShotVictim?: string;
@@ -54,6 +56,7 @@ function ensure(map: Map<string, MutablePlayer>, id: string, name: string, ts: n
       playtimeMs: 0,
       lastSeenTs: ts,
       openSessionStart: null,
+      serverId: '',
       longestShot: 0,
     };
     map.set(id, p);
@@ -70,12 +73,18 @@ interface AggregateResult {
   playersOnline: number;
 }
 
+interface AggregateOptions {
+  hidden?: ReadonlySet<string>;
+  onSession?: (playerId: string, serverId: string, start: number, end: number, live: boolean) => void;
+}
+
 /** Builds the leaderboard and the longest shots list.
     `now` is only there so tests can fake the time. */
 export function aggregate(
   events: PvPEvent[],
   period: LeaderboardPeriod,
   now: number = Date.now(),
+  { hidden, onSession }: AggregateOptions = {},
 ): AggregateResult {
   const cutoff = periodCutoff(period, now);
   const sorted = events
@@ -84,6 +93,16 @@ export function aggregate(
 
   const players = new Map<string, MutablePlayer>();
   let overallLongest: LongestShotRecord | null = null;
+
+  function closeSession(p: MutablePlayer, end: number, paired: boolean, live = false) {
+    const start = p.openSessionStart;
+    if (start === null) return;
+    const length = Math.max(0, end - start);
+    const counted = paired ? length : Math.min(MAX_SESSION_MS, length);
+    p.playtimeMs += counted;
+    onSession?.(p.playerId, p.serverId, start, start + counted, live);
+    p.openSessionStart = null;
+  }
 
   for (const ev of sorted) {
     if (ev.kind === 'kill') {
@@ -98,15 +117,15 @@ export function aggregate(
         if (dist > killer.longestShot) {
           killer.longestShot = dist;
           killer.longestShotWeapon = ev.weapon;
-          killer.longestShotVictim = victimDisplay(ev);
+          killer.longestShotVictim = combatantName(ev, 'victim', hidden);
           killer.longestShotTs = ev.ts;
         }
         if (dist > 0 && (overallLongest === null || dist > overallLongest.distance)) {
           overallLongest = {
             distance: dist,
             killerId: ev.killerId,
-            killerName: ev.killerName,
-            victimName: victimDisplay(ev),
+            killerName: combatantName(ev, 'killer', hidden),
+            victimName: combatantName(ev, 'victim', hidden),
             weapon: ev.weapon ?? 'Unknown',
             ts: ev.ts,
             serverId: ev.serverId,
@@ -121,17 +140,13 @@ export function aggregate(
       if (!ev.playerId || !ev.playerName) continue;
       const p = ensure(players, ev.playerId, ev.playerName, ev.ts);
       // They joined again and we never saw them leave, so close the old session.
-      if (p.openSessionStart !== null) {
-        p.playtimeMs += Math.min(MAX_SESSION_MS, ev.ts - p.openSessionStart);
-      }
+      closeSession(p, ev.ts, false);
       p.openSessionStart = ev.ts;
+      p.serverId = ev.serverId;
     } else if (ev.kind === 'disconnect') {
       if (!ev.playerId || !ev.playerName) continue;
       const p = ensure(players, ev.playerId, ev.playerName, ev.ts);
-      if (p.openSessionStart !== null) {
-        p.playtimeMs += Math.max(0, ev.ts - p.openSessionStart);
-        p.openSessionStart = null;
-      }
+      closeSession(p, ev.ts, true);
     }
   }
 
@@ -142,14 +157,15 @@ export function aggregate(
     let isLive = false;
     if (p.openSessionStart !== null) {
       const sessionAge = Math.max(0, now - p.openSessionStart);
-      p.playtimeMs += Math.min(MAX_SESSION_MS, sessionAge);
       isLive = sessionAge < MAX_SESSION_MS && now - p.lastSeenTs < STALE_ONLINE_MS;
+      closeSession(p, now, false, isLive);
     }
     // Joined but did nothing, leave them off.
     if (p.kills === 0 && p.deaths === 0 && p.playtimeMs === 0) continue;
     totalKills += p.kills;
 
     if (isLive) playersOnline += 1;
+    if (hidden?.has(p.playerId)) continue;
 
     result.push({
       playerId: p.playerId,

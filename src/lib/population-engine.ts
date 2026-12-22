@@ -64,7 +64,7 @@ for hour in pairs(changed) do
     low = math.min(low, players)
     capacity = math.max(capacity, tonumber(c))
   end
-  local summary = table.concat({hour,math.floor(total/#points+0.5),capacity,peak,low,#points},',')
+  local summary = table.concat({hour,total/#points,capacity,peak,low,#points},',')
   redis.call('ZREMRANGEBYSCORE', hours, hour, hour)
   redis.call('ZADD', hours, hour, summary)
 end
@@ -131,30 +131,64 @@ export async function readCounts(server:Target, since:number, now:number): Promi
   ];
 }
 
-// Keep the old readings and fill gaps with them until every server has the parser.
+// PlayerList can go quiet when the server empties. Keep the query's share of the hour.
+function fillHour(log: PopulationSnapshot, queries: PopulationSnapshot[]) {
+  const online = queries.filter(row => row.status === 'online');
+  const slots = Math.min(12, log.samples ?? 1);
+  if (!online.length || slots === 12) return log;
+  const mean = online.reduce((sum, row) => sum + row.playerCount, 0) / online.length;
+  return {
+    ...log,
+    playerCount: (log.playerCount * slots + mean * (12 - slots)) / 12,
+    peak: Math.max(log.peak ?? log.playerCount, ...online.map(row => row.peak ?? row.playerCount)),
+    low: Math.min(log.low ?? log.playerCount, ...online.map(row => row.low ?? row.playerCount)),
+    samples: Math.min(12, slots + online.reduce((sum, row) => sum + (row.samples ?? 1), 0)),
+    minutes: 60,
+  };
+}
+
 export function combineHistory(legacy: PopulationSnapshot[], counts: PopulationSnapshot[]) {
-  const slots = new Map<number,PopulationSnapshot>();
-  const hours = new Set(counts.map(s=>slot(s.timestamp,HOUR)));
-  const rolled = new Set(counts.filter(s=>s.hourly).map(s=>s.timestamp));
-  for (const row of legacy) {
-    const hour = slot(row.timestamp,HOUR);
-    if (rolled.has(hour) || (row.hourly && hours.has(hour))) continue;
-    slots.set(slot(row.timestamp,STEP),row);
+  const slots = new Map<number, PopulationSnapshot>();
+  const logs = new Map<number, PopulationSnapshot>();
+  const partial = new Map<number, PopulationSnapshot[]>();
+  const rawHours = new Set<number>();
+  for (const row of counts) {
+    if (row.hourly) logs.set(row.timestamp, row);
+    else rawHours.add(slot(row.timestamp, HOUR));
   }
-  for (const row of counts) slots.set(slot(row.timestamp,STEP),row);
+  for (const row of legacy) {
+    const hour = slot(row.timestamp, HOUR);
+    const log = logs.get(hour);
+    if (log) {
+      if ((log.samples ?? 1) < 12) {
+        const rows = partial.get(hour) ?? [];
+        rows.push(row);
+        partial.set(hour, rows);
+      }
+    } else if (!row.hourly || !rawHours.has(hour)) {
+      slots.set(slot(row.timestamp, STEP), row);
+    }
+  }
+  for (const row of counts) {
+    const at = slot(row.timestamp, STEP);
+    const query = slots.get(at);
+    if (query && query.status !== 'online' && query.timestamp > row.timestamp) continue;
+    const overlap = partial.get(at);
+    slots.set(at, overlap ? fillHour(row, overlap) : row);
+  }
   return [...slots.values()].sort((a,b)=>a.timestamp-b.timestamp);
 }
 
 export function latestReading(history: PopulationSnapshot[]) {
   const latest = history.at(-1);
-  return latest ? {
+  return latest && !latest.hourly ? {
     ts: latest.timestamp, players: latest.playerCount, capacity: latest.maxPlayers,
     source: latest.source ?? 'query', status: latest.status,
   } : null;
 }
 
 export function activitySummary(history: PopulationSnapshot[], now:number) {
-  const traffic = history.filter(s=>s.timestamp>now-HOUR && s.joins!==undefined && s.leaves!==undefined);
+  const traffic = history.filter(s=>s.timestamp>now-HOUR && s.timestamp<=now && s.joins!==undefined && s.leaves!==undefined);
   return {
     latest: latestReading(history),
     joins: traffic.length ? traffic.reduce((sum,s)=>sum+s.joins!,0) : null,

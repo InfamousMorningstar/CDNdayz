@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { queryAllServers } from '@/lib/query-servers';
 import { matchesSecret } from '@/lib/session';
 import { getPopulationStoreInfo, saveSnapshot } from '@/lib/population-store';
+import { servers } from '@/lib/servers';
 import type { PopulationSnapshot } from '@/types/intelligence';
 
 async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
@@ -31,12 +32,13 @@ async function collectSnapshots(req: NextRequest): Promise<NextResponse> {
 
   const results = await Promise.allSettled(
     serverStatuses.map(async (server) => {
-      if (server.status === 'unknown') return null;
+      if (server.status === 'unknown' || (server.status === 'online' &&
+        (!Number.isSafeInteger(server.players) || server.players < 0))) return null;
       const snapshot: PopulationSnapshot = {
         serverId: server.id,
-        serverName: server.name,
+        serverName: servers.find(item => item.id === server.id)?.name ?? server.id,
         timestamp,
-        playerCount: server.status === 'online' ? (server.players ?? 0) : 0,
+        playerCount: server.status === 'online' ? server.players : 0,
         maxPlayers: server.maxPlayers ?? 0,
         status: server.status,
       };

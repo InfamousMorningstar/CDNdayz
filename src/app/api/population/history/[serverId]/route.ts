@@ -3,31 +3,27 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSnapshots } from '@/lib/population-store';
-import type { TimeRange } from '@/types/intelligence';
-
-const RANGE_DAYS: Record<TimeRange, number> = {
-  '6h':  0.25,
-  '1d':  1,
-  '7d':  7,
-  '30d': 30,
-  '90d': 90,
-  '6m':  182,
-  '1y':  365,
-};
+import { servers } from '@/lib/servers';
+import { TIME_RANGE_OPTIONS } from '@/types/intelligence';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ serverId: string }> },
 ) {
   const { serverId } = await params;
+  const server = servers.find(item => item.id === serverId);
+  if (!server) return NextResponse.json({ error: 'Unknown server' }, { status: 404 });
   const raw = request.nextUrl.searchParams.get('range') ?? '1d';
-  const range = (Object.hasOwn(RANGE_DAYS, raw) ? raw : '1d') as TimeRange;
-
-  const days = RANGE_DAYS[range];
-  const since = Date.now() - days * 24 * 60 * 60 * 1000;
+  const option = TIME_RANGE_OPTIONS.find(item => item.value === raw);
+  const range = option?.value ?? '1d';
+  const days = option?.days ?? 1;
+  const now = Date.now();
+  const since = now - days * 86_400_000;
 
   try {
-    const snapshots = await getSnapshots(serverId, since);
+    const rows = await getSnapshots(serverId, since, now, days < 7);
+    const snapshots = rows.map(({ timestamp, playerCount, maxPlayers, status, source, hourly, peak, low, samples, joins, leaves }) =>
+      ({ serverId, serverName: server.name, timestamp, playerCount, maxPlayers, status, source, hourly, peak, low, samples, joins, leaves }));
     return NextResponse.json(
       { serverId, range, snapshots },
       { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120' } },

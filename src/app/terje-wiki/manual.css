@@ -130,7 +130,7 @@
 
 .manual-switcher button svg { flex: none; color: var(--manual-accent); }
 @media (hover: hover) { .manual-switcher button:hover { color: var(--manual-accent); } }
-.manual-switcher button[aria-pressed="true"] { background: var(--manual-surface); border-color: var(--manual-line); }
+.manual-switcher button[aria-pressed="true"] { --pill: var(--manual-surface); }
 
 .manual-content { scroll-margin-top: calc(var(--v2-nav-height) + env(safe-area-inset-top, 0px) + 66px); }
 

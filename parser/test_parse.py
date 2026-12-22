@@ -75,5 +75,23 @@ class ClockTest(unittest.TestCase):
                 self.assertFalse(parser.parse_line(lines[3].replace('00:00:20', '00:00:24'))['headshot'])
 
 
+class NamedGroupTest(unittest.TestCase):
+    def test_ai_in_a_named_group(self):
+        p = AdmParser(ServerCfg('nasdara-pve', 'Test', '.'), FileState(path='x'))
+        ai = 'AI "C"%s (group=38:"Kamar Zir" faction="Civilian" pos=<2>)'
+        player = 'Player "A" (id=a pos=<1>)'
+        rows = [p.parse_line(line) for line in (
+            'AdminLog started on 2026-01-01 at 10:00:00',
+            f'10:00:01 | {ai % ""}[HP: 0] hit by {player} into Head(0)',
+            f'10:00:01 | {ai % " (DEAD)"} killed by {player} with AWP | Lilium from 256.175 meters',
+            f'10:00:05 | {player}[HP: 0] hit by {ai % ""} into Head(0)',
+            f'10:00:05 | {player} killed by {ai % ""} with AK from 20 meters',
+        )]
+        kill, death = rows[2], rows[4]
+        self.assertEqual((kill['victimFaction'], kill['distance'], kill['headshot']), ('Civilian', 256.175, True))
+        self.assertEqual((death['killerFaction'], death['victimId'], death['headshot']), ('Civilian', 'a', True))
+        self.assertNotIn('Kamar Zir', str(rows))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -7,6 +7,13 @@ the PvP scoreboard.
 
 For optional server population reporting, see [Server intelligence](POPULATION.md).
 
+From **v0.4.1**, the canonical ingest URL also enables a separate private
+[season replay](../docs/season-replay.md). Keep the machine's own PvP key,
+the existing state and both queues when upgrading. The season endpoint
+won't accept the old shared key. Check `adm_clock` even without population
+reporting. A site that hasn't upgraded yet will return 404 for seasons.
+The parser keeps those summaries on disk and sends the scoreboard as usual.
+
 ```
 [DayZ server box, Windows]                [cdndayz.com]
   *.ADM files                              POST /api/pvp/ingest
@@ -127,9 +134,10 @@ For every kill in the `.ADM` logs:
 
 Plus `connect` / `disconnect` events for playtime + online status.
 
-**Hit events are NOT shipped** — they're noisy. The parser uses them only
-locally to determine if a kill should be flagged `headshot:true` (i.e. the
-last hit on that victim was a `Head(0)` hit within 30 seconds).
+Individual hit lines stay local. The scoreboard uses recent hits for
+headshots. The separate `/api/season/ingest` feed sends per-player totals,
+body-zone damage, ammo counts and selected records including deaths from
+non-player causes. It has its own retry queue, with no player names.
 
 ---
 
@@ -138,7 +146,7 @@ last hit on that victim was a `Head(0)` hit within 30 seconds).
 - No chat messages
 - No positional data (coordinates are dropped before shipping)
 - No raw player IDs beyond what's needed to dedupe a player across renames
-- No info about non-PvP deaths (zombies, falls, infections)
+- No walking-distance estimate from five-minute samples
 
 ---
 
@@ -150,7 +158,9 @@ config if you prefer):
 | file              | purpose                                          |
 |-------------------|--------------------------------------------------|
 | `state.json`      | Byte offsets per `.ADM` file — survives restart  |
+| `state.season.json` | Open season windows, short-lived evidence and unsent summaries |
 | `queue.jsonl`     | Batches buffered while website was unreachable   |
+| `queue.season.jsonl` | Undelivered season summaries until acknowledged or expired |
 | `agent.log`       | Rotating log (5 MB × 5 generations)              |
 
 If you ever want a clean re-ingest from scratch, stop the service, delete

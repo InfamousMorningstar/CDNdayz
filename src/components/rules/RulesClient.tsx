@@ -60,7 +60,7 @@ const faqData = {
     {
       question: 'What type of server is this?',
       answer:
-        `CDN is a PvE-focused network. Survival, exploration, and cooperation come first on our PvE servers. NasdaraPvp is the dedicated PvP server. Check the Hardcore Server Rules for territory PvP and raiding policies.`,
+        `CDN is a PvE-focused network. Survival, exploration, and cooperation come first on our PvE servers. Nasdara PvP is the dedicated PvP server. Check the Hardcore Server Rules for territory PvP and raiding policies.`,
     },
     {
       question: 'How do I join the server?',
@@ -99,7 +99,7 @@ Note: If it's not working, something's off - either it's not claimed, not empty,
   rules: [
     {
       question: 'Is PvP allowed at all?',
-      answer: `NasdaraPvp is the dedicated PvP server. On Hardcore servers, check the Hardcore Server Rules for territory PvP and raiding policies.`,
+      answer: `Nasdara PvP is the dedicated PvP server. On Hardcore servers, check the Hardcore Server Rules for territory PvP and raiding policies.`,
     },
     {
       question: 'What happens if I break the rules?',

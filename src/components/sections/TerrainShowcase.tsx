@@ -82,11 +82,20 @@ export function TerrainShowcase() {
       settle();
     }, { threshold: 0.15 });
 
+    // Lazy images only start loading once a map slides in, so it would show up empty.
+    const nearby = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      for (const image of tiles.querySelectorAll('img')) image.loading = 'eager';
+      nearby.disconnect();
+    }, { rootMargin: '800px' });
+
     start();
     observer.observe(strip);
+    nearby.observe(strip);
     reduced.addEventListener('change', start);
     return () => {
       observer.disconnect();
+      nearby.disconnect();
       reduced.removeEventListener('change', start);
       cancelAnimationFrame(frame.current);
       roll.current?.cancel();

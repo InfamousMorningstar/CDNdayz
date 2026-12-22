@@ -29,17 +29,17 @@ const dayzBox = '75.154.253.233';
 const dayzServerMain = '65.7.2.44';
 
 const roster: ServerEntry[] = [
-  { id: 'chernarus-modded', name: 'ChernarusCDN', map: 'Chernarus', host: dayzBox, gamePort: 2566, buildingSystem: 'vanilla' },
+  { id: 'chernarus-modded', name: 'Chernarus', map: 'Chernarus', host: dayzBox, gamePort: 2566, buildingSystem: 'vanilla' },
   { id: 'namalsk', name: 'Namalsk', map: 'Namalsk', host: dayzBox, gamePort: 2522, buildingSystem: 'vanilla' },
-  { id: 'chernarus-noob', name: 'CDN-ChernarusNoob', map: 'Chernarus', host: dayzBox, gamePort: 2492, buildingSystem: 'expansion' },
-  { id: 'livonia-modded', name: 'CDN-Livonia', map: 'Livonia', host: dayzBox, gamePort: 2482, buildingSystem: 'vanilla' },
-  { id: 'sakhal', name: 'CDN-Sakhal', map: 'Sakhal', host: dayzBox, gamePort: 2512, buildingSystem: 'expansion' },
+  { id: 'chernarus-noob', name: 'Chernarus Noob', map: 'Chernarus', host: dayzBox, gamePort: 2492, buildingSystem: 'expansion' },
+  { id: 'livonia-modded', name: 'Livonia', map: 'Livonia', host: dayzBox, gamePort: 2482, buildingSystem: 'vanilla' },
+  { id: 'sakhal', name: 'Sakhal', map: 'Sakhal', host: dayzBox, gamePort: 2512, buildingSystem: 'expansion' },
   { id: 'bitterroot', name: 'Bitterroot', map: 'Bitterroot', host: dayzBox, gamePort: 2432, buildingSystem: 'expansion' },
-  { id: 'banov-modded', name: 'CDN-Banov', map: 'Banov', host: dayzBox, gamePort: 2422, buildingSystem: 'vanilla' },
-  { id: 'deerisle', name: 'Deerisle', map: 'Deer Isle', host: dayzServerMain, gamePort: 2430, buildingSystem: 'expansion' },
-  { id: 'walking-dead', name: 'HardCore-Hashima', map: 'Hashima', host: dayzServerMain, gamePort: 2460, buildingSystem: 'bbp' },
-  { id: 'nasdara-pve', name: 'NasdaraPve', map: 'Nasdara', host: dayzServerMain, gamePort: 2480 },
-  { id: 'nasdara-pvp', name: 'NasdaraPvp', map: 'Nasdara', host: dayzServerMain, gamePort: 2470 },
+  { id: 'banov-modded', name: 'Banov', map: 'Banov', host: dayzBox, gamePort: 2422, buildingSystem: 'vanilla' },
+  { id: 'deerisle', name: 'Deer Isle', map: 'Deer Isle', host: dayzServerMain, gamePort: 2430, buildingSystem: 'expansion' },
+  { id: 'walking-dead', name: 'Hashima Hardcore', map: 'Hashima', host: dayzServerMain, gamePort: 2460, buildingSystem: 'bbp' },
+  { id: 'nasdara-pve', name: 'Nasdara PvE', map: 'Nasdara', host: dayzServerMain, gamePort: 2480 },
+  { id: 'nasdara-pvp', name: 'Nasdara PvP', map: 'Nasdara', host: dayzServerMain, gamePort: 2470 },
 ];
 
 export const servers: ServerConfig[] = roster.map((server) => ({

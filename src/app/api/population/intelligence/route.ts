@@ -1,69 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { activitySummary, latestReading } from '@/lib/population-engine';
-import { getSnapshots } from '@/lib/population-store';
+import { intelligenceHistory } from '@/lib/population-store';
 import { servers } from '@/lib/servers';
-import { computeAnalytics, summarizePopulation } from '@/lib/population-analytics';
-import type { ServerAnalytics, TimeRange } from '@/types/intelligence';
+import { countTraffic } from '@/lib/pvp-store';
+import { computeAnalytics, preparePopulation, summarizePopulation } from '@/lib/population-analytics';
+import { TIME_RANGE_OPTIONS, type Comparison, type TimeRange } from '@/types/intelligence';
 
-const RANGE_DAYS: Record<TimeRange, number> = {
-  '6h': 0.25,
-  '1d': 1,
-  '7d': 7,
-  '30d': 30,
-  '90d': 90,
-  '6m': 182,
-  '1y': 365,
-};
-
-async function report(range: TimeRange, now: number) {
-  const since = now - RANGE_DAYS[range] * 86_400_000;
-  const reports = await Promise.all(servers.map(async server => {
-    const history = await getSnapshots(server.id, since);
-    const summary = summarizePopulation(history, range);
-    let details: { analytics: ServerAnalytics; activity: ReturnType<typeof activitySummary> } | undefined;
+async function network(now: number) {
+  const data = await Promise.all(servers.map(async server =>
+    preparePopulation(await intelligenceHistory(server.id, now), now)));
+  const comparisons = new Map<TimeRange, Comparison[]>();
+  const traffic = new Map<string, ReturnType<typeof countTraffic>>();
+  return async (index: number, range: TimeRange) => {
+    let compareRows = comparisons.get(range);
+    if (!compareRows) {
+      compareRows = data.map((item, i) => {
+        const { avgPlayers, peakPlayers } = summarizePopulation(item, range, now);
+        return {
+          serverId: servers[i].id, serverName: servers[i].name, avgPlayers, peakPlayers,
+          latest: item.activity.latest, basis: item.outlook.basis, forecast: item.outlook.points,
+        };
+      });
+      comparisons.set(range, compareRows);
+    }
+    const serverId = servers[index].id;
+    const activity = data[index].activity;
+    if (!activity.intervals && !traffic.has(serverId)) {
+      traffic.set(serverId, countTraffic(serverId, now).catch(() => null));
+    }
+    const counts = await traffic.get(serverId);
     return {
-      row: {
-        serverId: server.id,
-        serverName: server.name,
-        avgPlayers: summary.dataPointCount ? summary.avgPlayers : null,
-        peakPlayers: summary.dataPointCount ? summary.peakPlayers : null,
-        coverage: summary.coverage,
-        latest: latestReading(history),
-      },
-      // Only do the heavy stuff for the server you picked.
-      details: () => details ??= {
-        analytics: computeAnalytics(server.id, summary, now),
-        activity: activitySummary(history, now),
-      },
+      serverId, range, compareRows, generatedAt: now, activity: { ...activity, ...counts },
+      analytics: computeAnalytics(serverId, data[index], range, now),
     };
-  }));
-
-  const compareRows = reports.map(r => r.row).sort((a, b) => (b.avgPlayers ?? -1) - (a.avgPlayers ?? -1));
-  return { reports, compareRows, generatedAt: now };
+  };
 }
 
-// Same range, different server: no need to read everything again.
-let recent: { range: TimeRange; until: number; data: ReturnType<typeof report> } | undefined;
+// Share the history even if they switch servers or change the chart.
+let recent: { until: number; data: ReturnType<typeof network> } | undefined;
 
 export async function GET(request: NextRequest) {
-  const serverId = request.nextUrl.searchParams.get('serverId') ?? servers[0]?.id;
-  const rawRange = request.nextUrl.searchParams.get('range') ?? '1d';
-  const range = (Object.hasOwn(RANGE_DAYS, rawRange) ? rawRange : '1d') as TimeRange;
+  const query = request.nextUrl.searchParams;
+  const serverId = query.get('serverId') ?? servers[0]?.id;
+  const range = TIME_RANGE_OPTIONS.find(option => option.value === query.get('range'))?.value ?? '1d';
   const index = servers.findIndex(s => s.id === serverId);
   if (index < 0) return NextResponse.json({ error: 'Unknown server' }, { status: 404 });
 
+  const now = Date.now();
+  if (!recent || recent.until <= now) recent = { until: now + 120_000, data: network(now) };
+  const pending = recent;
   try {
-    const now = Date.now();
-    if (!recent || recent.range !== range || recent.until <= now) {
-      recent = { range, until: now + 30_000, data: report(range, now) };
-    }
-    const { reports, compareRows, generatedAt } = await recent.data;
-    return NextResponse.json(
-      { serverId, range, ...reports[index].details(), compareRows, generatedAt },
-      { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=30' } },
-    );
+    const report = await pending.data;
+    return NextResponse.json(await report(index, range), {
+      headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=30' },
+    });
   } catch {
-    recent = undefined;
+    if (pending === recent) recent = undefined;
     return NextResponse.json({ error: 'Failed to load server history' }, {
       status: 503, headers: { 'Cache-Control': 'no-store' },
     });

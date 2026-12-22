@@ -1,0 +1,535 @@
+{
+  "season": "2026-winter",
+  "start": 1796083200000,
+  "end": 1803859200000,
+  "expires": 1838160000000,
+  "inProgress": true,
+  "empty": false,
+  "seasons": [
+    "2026-winter",
+    "2026-autumn"
+  ],
+  "since": 1796180400000,
+  "last": 1799861537000,
+  "totals": {
+    "seconds": 203707,
+    "days": 23,
+    "sessions": 22,
+    "finished": 22,
+    "kills": 73,
+    "playerKills": 16,
+    "aiKills": 57,
+    "headshots": 25,
+    "headshotRate": 34.2,
+    "distantKills": 37,
+    "deaths": 18,
+    "knockouts": 13,
+    "recoveries": 11,
+    "placements": 13,
+    "builds": 8
+  },
+  "hoursUtc": [
+    6837,
+    1261,
+    0,
+    18000,
+    13455,
+    8170,
+    1225,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    18000,
+    16049,
+    23867,
+    17892,
+    9431,
+    2558,
+    14400,
+    14400,
+    22207,
+    15955
+  ],
+  "calendar": [
+    {
+      "day": "2026-12-02",
+      "seconds": 4900,
+      "kills": 1,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-04",
+      "seconds": 6197,
+      "kills": 2,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-06",
+      "seconds": 7494,
+      "kills": 3,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-07",
+      "seconds": 7200,
+      "kills": 4,
+      "deaths": 2
+    },
+    {
+      "day": "2026-12-08",
+      "seconds": 11679,
+      "kills": 5,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-09",
+      "seconds": 11385,
+      "kills": 6,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-11",
+      "seconds": 12682,
+      "kills": 1,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-12",
+      "seconds": 13979,
+      "kills": 2,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-16",
+      "seconds": 5576,
+      "kills": 3,
+      "deaths": 0
+    },
+    {
+      "day": "2026-12-19",
+      "seconds": 6873,
+      "kills": 4,
+      "deaths": 0
+    },
+    {
+      "day": "2026-12-21",
+      "seconds": 8170,
+      "kills": 5,
+      "deaths": 0
+    },
+    {
+      "day": "2026-12-24",
+      "seconds": 9467,
+      "kills": 6,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-25",
+      "seconds": 10764,
+      "kills": 1,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-27",
+      "seconds": 7200,
+      "kills": 2,
+      "deaths": 1
+    },
+    {
+      "day": "2026-12-28",
+      "seconds": 4861,
+      "kills": 0,
+      "deaths": 0
+    },
+    {
+      "day": "2026-12-30",
+      "seconds": 13358,
+      "kills": 3,
+      "deaths": 2
+    },
+    {
+      "day": "2027-01-02",
+      "seconds": 4955,
+      "kills": 4,
+      "deaths": 1
+    },
+    {
+      "day": "2027-01-03",
+      "seconds": 6252,
+      "kills": 5,
+      "deaths": 1
+    },
+    {
+      "day": "2027-01-05",
+      "seconds": 7549,
+      "kills": 6,
+      "deaths": 1
+    },
+    {
+      "day": "2027-01-07",
+      "seconds": 7200,
+      "kills": 1,
+      "deaths": 1
+    },
+    {
+      "day": "2027-01-08",
+      "seconds": 11789,
+      "kills": 2,
+      "deaths": 0
+    },
+    {
+      "day": "2027-01-09",
+      "seconds": 11440,
+      "kills": 3,
+      "deaths": 0
+    },
+    {
+      "day": "2027-01-13",
+      "seconds": 12737,
+      "kills": 4,
+      "deaths": 0
+    }
+  ],
+  "streak": {
+    "longest": 4,
+    "end": "2026-12-09",
+    "current": 0
+  },
+  "worstDay": {
+    "day": "2026-12-07",
+    "deaths": 2
+  },
+  "servers": [
+    {
+      "serverId": "namalsk",
+      "seconds": 156372,
+      "sessions": 17,
+      "kills": 55,
+      "deaths": 13,
+      "samples": 512,
+      "placements": 10,
+      "builds": 6
+    },
+    {
+      "serverId": "sakhal",
+      "seconds": 47335,
+      "sessions": 5,
+      "kills": 18,
+      "deaths": 5,
+      "samples": null,
+      "placements": 3,
+      "builds": 2
+    }
+  ],
+  "mostPlayed": {
+    "serverId": "namalsk",
+    "seconds": 156372,
+    "sessions": 17,
+    "kills": 55,
+    "deaths": 13,
+    "samples": 512,
+    "placements": 10,
+    "builds": 6
+  },
+  "causes": {
+    "infected": 2,
+    "suicide": 2,
+    "player": 2,
+    "animal": 2,
+    "bleeding": 2,
+    "dehydration": 2,
+    "ai": 2,
+    "respawn": 2,
+    "fall": 2
+  },
+  "animals": {
+    "Huffys Cocaine Bear T1": 2
+  },
+  "assists": {
+    "animal": 2
+  },
+  "examples": {
+    "infected": {
+      "at": 1796183562000,
+      "cause": "infected",
+      "zone": "Torso",
+      "ammo": "MeleeSoldierInfected",
+      "evidence": "fatalHit",
+      "assist": "animal",
+      "assistAnimal": "Wolf"
+    },
+    "suicide": {
+      "at": 1796395960000,
+      "cause": "suicide",
+      "evidence": "explicit"
+    },
+    "player": {
+      "at": 1796590360000,
+      "cause": "player",
+      "weapon": "M70 Tundra",
+      "distance": 432.7,
+      "evidence": "explicit"
+    },
+    "animal": {
+      "at": 1796683961000,
+      "cause": "animal",
+      "animal": "Huffys Cocaine Bear T1",
+      "zone": "Head",
+      "ammo": "MeleeBear",
+      "evidence": "fatalHit"
+    },
+    "bleeding": {
+      "at": 1796684021000,
+      "cause": "bleeding",
+      "evidence": "stats"
+    },
+    "dehydration": {
+      "at": 1796748760000,
+      "cause": "dehydration",
+      "evidence": "stats"
+    },
+    "ai": {
+      "at": 1796788360000,
+      "cause": "ai",
+      "faction": "Bandits",
+      "weapon": "KA-M",
+      "distance": 84,
+      "evidence": "explicit"
+    },
+    "respawn": {
+      "at": 1797000761000,
+      "cause": "respawn",
+      "evidence": "explicit"
+    },
+    "fall": {
+      "at": 1797108761000,
+      "cause": "fall",
+      "zone": "other",
+      "ammo": "FallDamageHealth",
+      "evidence": "fatalHit"
+    }
+  },
+  "taken": {
+    "LeftLeg": 396,
+    "RightFoot": 40,
+    "Torso": 3.4,
+    "Head": 172,
+    "other": 140
+  },
+  "dealt": {
+    "Head": 1807.5,
+    "Torso": 3470.4
+  },
+  "ammoTaken": {
+    "Bullet_762x39": 11,
+    "MeleeWolf": 2,
+    "MeleeSoldierInfected": 2,
+    "MeleeBear": 2,
+    "FallDamageHealth": 2
+  },
+  "ammoDealt": {
+    "Bullet_308Win": 42,
+    "Bullet_556x45": 13,
+    "Bullet_762x39": 18
+  },
+  "weapons": [
+    {
+      "weapon": "M24",
+      "kills": 42,
+      "longest": 603.8
+    },
+    {
+      "weapon": "AKM",
+      "kills": 18,
+      "longest": 537.8
+    },
+    {
+      "weapon": "M4-A1",
+      "kills": 13,
+      "longest": 593.8
+    }
+  ],
+  "favouriteWeapon": {
+    "weapon": "M24",
+    "kills": 42,
+    "longest": 603.8
+  },
+  "longestShot": {
+    "at": 1797697740000,
+    "target": "ai",
+    "weapon": "M24",
+    "headshot": true,
+    "distance": 603.8,
+    "faction": "Bandits"
+  },
+  "factions": {
+    "Bandits": 25,
+    "Guards": 18,
+    "Civilian": 14
+  },
+  "placed": {
+    "Workbench Kit": 8,
+    "Bear Trap": 5
+  },
+  "built": {
+    "Base": 8
+  },
+  "longestLife": {
+    "at": 1796183562000,
+    "seconds": 3162
+  },
+  "shortestLife": {
+    "at": 1796684021000,
+    "seconds": 21
+  },
+  "firstKill": {
+    "at": 1796181000000,
+    "target": "ai",
+    "weapon": "M24",
+    "headshot": true,
+    "distance": 3.8,
+    "faction": "Bandits"
+  },
+  "longestRecovery": {
+    "at": 1796183300000,
+    "seconds": 19
+  },
+  "best": {
+    "at": 1796796585000,
+    "seconds": 11385,
+    "kills": 6,
+    "deaths": 1
+  },
+  "longestSession": {
+    "at": 1797119579000,
+    "seconds": 13979,
+    "kills": 2,
+    "deaths": 1
+  },
+  "first": {
+    "connect": 1796180400000,
+    "kill": 1796181000000,
+    "ko": 1796183281000,
+    "recover": 1796183300000,
+    "placed": 1796183400000,
+    "built": 1796183420000,
+    "death": 1796183562000
+  },
+  "style": {
+    "style": "ridge-runner",
+    "axes": {
+      "pvp": 22,
+      "range": 51,
+      "headshots": 34,
+      "recovery": 85,
+      "night": 23
+    },
+    "facts": [
+      {
+        "key": "distantKills",
+        "value": 37
+      },
+      {
+        "key": "kills",
+        "value": 73
+      }
+    ]
+  },
+  "moments": [
+    {
+      "type": "firstConnect",
+      "at": 1796180400000,
+      "facts": {}
+    },
+    {
+      "type": "firstKill",
+      "at": 1796181000000,
+      "facts": {
+        "at": 1796181000000,
+        "target": "ai",
+        "weapon": "M24",
+        "headshot": true,
+        "distance": 3.8,
+        "faction": "Bandits"
+      }
+    },
+    {
+      "type": "longestRecovery",
+      "at": 1796183300000,
+      "facts": {
+        "at": 1796183300000,
+        "seconds": 19
+      }
+    },
+    {
+      "type": "firstBuild",
+      "at": 1796183420000,
+      "facts": {}
+    },
+    {
+      "type": "assistedDeath",
+      "at": 1796183562000,
+      "facts": {
+        "at": 1796183562000,
+        "cause": "infected",
+        "zone": "Torso",
+        "ammo": "MeleeSoldierInfected",
+        "evidence": "fatalHit",
+        "assist": "animal",
+        "assistAnimal": "Wolf"
+      }
+    },
+    {
+      "type": "shortestLife",
+      "at": 1796684021000,
+      "facts": {
+        "at": 1796684021000,
+        "seconds": 21
+      }
+    },
+    {
+      "type": "bestSession",
+      "at": 1796796585000,
+      "facts": {
+        "at": 1796796585000,
+        "seconds": 11385,
+        "kills": 6,
+        "deaths": 1
+      }
+    },
+    {
+      "type": "longestShot",
+      "at": 1797697740000,
+      "facts": {
+        "at": 1797697740000,
+        "target": "ai",
+        "weapon": "M24",
+        "headshot": true,
+        "distance": 603.8,
+        "faction": "Bandits"
+      }
+    }
+  ],
+  "percentiles": {
+    "seconds": 75,
+    "kills": 90
+  },
+  "change": {
+    "season": "2026-autumn",
+    "seconds": 122615,
+    "days": 13,
+    "sessions": 13,
+    "kills": 46,
+    "playerKills": 10,
+    "aiKills": 36,
+    "deaths": 9,
+    "recoveries": 6,
+    "headshotRate": 0.9,
+    "placements": 8,
+    "builds": 5
+  }
+}

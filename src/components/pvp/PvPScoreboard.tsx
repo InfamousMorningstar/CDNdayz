@@ -81,19 +81,19 @@ export function PvPScoreboard({
   return (
     <div className="pvp-board">
       <div className="pvp-board-toolbar">
-        <div className="pvp-control-group" role="group" aria-label="Reporting period">
+        <div className="pvp-control-group tabs" role="group" aria-label="Reporting period">
           {PERIODS.map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={period === key} onClick={() => onPeriodChange(key)}>{label}</button>
+            <button key={key} type="button" aria-pressed={period === key} aria-controls="pvp-standings" onClick={() => onPeriodChange(key)}>{label}</button>
           ))}
         </div>
-        <div className="pvp-control-group" role="group" aria-label="Roster mode">
+        <div className="pvp-control-group tabs" role="group" aria-label="Roster mode">
           {ROSTER_MODES.map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={rosterMode === key} onClick={() => onRosterModeChange(key)}>{label}</button>
+            <button key={key} type="button" aria-pressed={rosterMode === key} aria-controls="pvp-standings" onClick={() => onRosterModeChange(key)}>{label}</button>
           ))}
         </div>
       </div>
 
-      <div className="pvp-table-viewport" tabIndex={0} role="region" aria-label="Scrollable player standings">
+      <div id="pvp-standings" className="pvp-table-viewport" tabIndex={0} role="region" aria-label="Scrollable player standings">
         <table className="pvp-table" aria-label="Ranked players">
           <thead>
             <tr>{COLUMNS.map(({ id, label }) => {
