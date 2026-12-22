@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { ChevronDown, Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-const narrow = '(max-aspect-ratio: 5/6)';
+const narrow = '(max-aspect-ratio: 7/10)';
 
 function Plate({ name }: { name: 'hill' | 'glass' }) {
   const file = '/Images/fivem/' + name;

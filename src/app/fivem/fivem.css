@@ -1,12 +1,20 @@
 .five-story { background: #11121c; }
 .five-story:has([data-live])::after { content: ''; display: block; height: 62svh; }
 .five-scene {
-  --center: max(25%, 30svh);
+  /* The picture keeps its own shape. Crop it, never stretch it. */
+  --center: max(25cqw, 33cqh);
+  --wide: max(104cqw, 156cqh);
+  --tall: calc(var(--wide) / 1.5);
+  --up: min(-2cqh, max(102cqh - var(--tall), max(13cqh, 88px) - var(--tall) * .19));
+  --under: calc(var(--up) + var(--tall) * .47 + 6cqh);
+  container-type: size;
   position: sticky;
   top: 0;
   isolation: isolate;
   height: 100svh;
   min-height: 385px;
+  max-width: 275svh;
+  margin-inline: auto;
   overflow: clip;
   color: #fffaf3;
 }
@@ -20,11 +28,10 @@
 .five-art { z-index: -2; container-type: size; isolation: isolate; }
 .five-art picture {
   position: absolute;
-  width: max(104%, 124cqh);
-  height: clamp(104%, 52cqw, 112%);
-  left: var(--center);
-  top: 50%;
-  transform: translate(-25%, -50%);
+  width: var(--wide);
+  height: var(--tall);
+  left: calc(var(--center) - var(--wide) * .25);
+  top: var(--up);
 }
 .five-art .five-glass { mix-blend-mode: screen; }
 .five-scene[data-live] picture { visibility: hidden; }
@@ -35,7 +42,7 @@
 }
 .five-copy {
   position: absolute;
-  top: 53%;
+  top: var(--under);
   left: var(--center);
   transform: translateX(-50%);
   text-align: center;
@@ -87,15 +94,20 @@
 .five-skip { left: calc(50% - 22px); }
 .five-scene[data-end] .five-skip { transform: rotate(180deg); }
 
-@media (max-aspect-ratio: 5/6) {
-  .five-scene { --center: 46%; min-height: 530px; }
-  .five-art picture {
-    width: max(105%, 44cqh);
-    height: max(103%, 142cqw);
-    top: 49%;
-    transform: translate(-45%, -49%);
+/* Past this the sign gets taller than the screen, so let the sides fade out. */
+@media (min-aspect-ratio: 276/100) {
+  .five-art { mask: linear-gradient(90deg, #0000, #000 7% 93%, #0000); }
+}
+@media (max-aspect-ratio: 7/10) {
+  .five-scene {
+    --center: 46cqw;
+    --wide: max(105cqw, 49cqh);
+    --tall: calc(var(--wide) * 1823 / 863);
+    --up: calc(49cqh - var(--tall) * .49);
+    --under: calc(var(--up) + var(--tall) * .595 + 2.4cqh);
+    min-height: 530px;
   }
-  .five-copy { top: max(62%, calc(50% + 17vw)); }
+  .five-art picture { left: calc(var(--center) - var(--wide) * .45); }
   .five-copy p { margin-bottom: 14px; }
   .five-invite { min-height: 48px; padding: 12px 21px; }
   .five-scene::before { background: linear-gradient(0deg, #060811ee, transparent 16%); }
@@ -114,9 +126,7 @@
   .five-copy p { font-size: .93rem; margin-bottom: 10px; }
   .five-invite { min-height: 44px; padding: 10px 18px; font-size: .93rem; }
 }
-@media (max-height: 710px) and (min-aspect-ratio: 5/6) {
-  .five-art picture { height: 107%; top: 52.5%; }
-  .five-copy { top: 56%; }
+@media (max-height: 710px) and (min-aspect-ratio: 7/10) {
   .five-pause, .five-skip { bottom: 4px; }
   .five-scene small { bottom: 10px; }
   .five-scene::before { background: linear-gradient(0deg, #060811f5, transparent 20%); }

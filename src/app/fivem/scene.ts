@@ -30,7 +30,6 @@ export async function paint(host: HTMLElement, gl: WebGL2RenderingContext, signa
   scene.add(wall);
   const aim = new Vector2(), drift = new Vector2();
   let visible = true, progress = 0, last = 0, time = 0, raf = 0;
-  let compact = false;
   let quality = 1, dropped = 0, samples = 0;
 
   function wake() {
@@ -49,7 +48,6 @@ export async function paint(host: HTMLElement, gl: WebGL2RenderingContext, signa
     const r = pictures[0].getBoundingClientRect();
     const w = box.width, h = box.height;
     if (!w || !h) return;
-    compact = !small && h <= 710;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const ratio = Math.min(devicePixelRatio, 1.65, Math.sqrt(2400000 / (w*h))) * quality;
@@ -83,10 +81,10 @@ export async function paint(host: HTMLElement, gl: WebGL2RenderingContext, signa
     const push = MathUtils.smoothstep(progress, 0, 1);
     const x = .005*drift.x + .002*Math.sin(time*.32);
     const y = .004*drift.y + .002*Math.sin(time*.43);
-    // Push towards the sign without sliding it out from above the invite.
+    // Push towards the sign, but keep it below the navbar and above the invite.
     const zoom = (small ? .048 : .086)*push + .005*(1-Math.cos(time*.32));
     camera.position.set(wall.scale.x*(x-(small ? .05 : .25)*zoom) + wall.position.x*zoom,
-      wall.scale.y*y + (compact ? .24 : -.09)*push, -10*zoom);
+      wall.scale.y*y + (small ? -.09*push : (wall.position.y + wall.scale.y*.2)*zoom), -10*zoom);
     uniforms.shift.value.set(-x*.74 + .009*push, -y*.75 + .005*push);
     const dip = Math.max(0, Math.cos(time*.69 - 3.1))**96;
     uniforms.current.value = 1 + .13*push + .014*Math.sin(time*2.3) - .24*dip;
