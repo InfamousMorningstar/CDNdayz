@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Compass, Map, Puzzle, Wrench } from 'lucide-react';
 import { Hero } from '@/components/sections/Hero';
@@ -35,6 +36,15 @@ export default function Home() {
           <Link href="/servers" className="v2-button v2-button-secondary">View all servers <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
         <ServerList preview />
+      </section>
+
+      <section className="v2-shell home-season" aria-labelledby="home-season-title">
+        <Image src="/Images/season-v2.webp" alt="" fill loading="eager" sizes="(max-width: 1240px) 100vw, 1180px" />
+        <div>
+          <h2 id="home-season-title">Your season, mapped. <small>Beta</small></h2>
+          <p>Every day you play raises a hill. Every death leaves a mark. Sign in with Steam and walk back through it.</p>
+          <Link href="/profile" className="v2-button">See your season <ArrowRight size={17} aria-hidden="true" /></Link>
+        </div>
       </section>
 
       <TerrainShowcase />

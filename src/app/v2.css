@@ -507,6 +507,49 @@ html:not(.dark) .v2-header .five-link:is(:focus-visible, [aria-current]) .five-s
 .v2-section { padding-block: clamp(55px, 7.5vw, 100px); }
 .v2-home > .v2-hero-wrap + .v2-section { padding-top: clamp(44px, 5vw, 70px); }
 
+/* Same hills as the season page, always dark. */
+.home-season {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: flex;
+  align-items: center;
+  min-height: clamp(380px, 38vw, 480px);
+  margin-bottom: clamp(55px, 7.5vw, 100px);
+  padding: clamp(28px, 5vw, 64px);
+  border-radius: 24px;
+  background: #0a0e15;
+  color: #fff;
+}
+.home-season img { z-index: -1; object-fit: cover; object-position: 80% 50%; }
+.home-season > div { max-width: 460px; }
+.home-season h2 {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: clamp(2.45rem, 5vw, 4.2rem);
+  font-weight: 720;
+  line-height: .98;
+  letter-spacing: -.055em;
+}
+.home-season small {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 5px 11px;
+  border: 1px solid #ffcb66;
+  border-radius: 999px;
+  color: #ffcb66;
+  font-size: .88rem;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.home-season p { margin: 18px 0 26px; color: #dcd8d0; font-size: clamp(1rem, 1.7vw, 1.16rem); line-height: 1.55; }
+.home-season .v2-button { background: #ffcb66; color: #1c1408; }
+@media (hover: hover) { .home-season .v2-button:hover { background: #ffdb94; } }
+@media (max-width: 700px) {
+  .home-season { align-items: flex-start; min-height: 560px; }
+  .home-season img { inset: auto 0 0 !important; height: 62% !important; mask-image: linear-gradient(transparent, #000 45%); }
+}
+
 .v2-section-heading {
   display: flex;
   align-items: end;
