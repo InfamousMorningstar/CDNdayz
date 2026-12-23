@@ -5,7 +5,7 @@ import { Download, Pause, Play, RotateCcw } from 'lucide-react';
 import { Beta } from './Beta';
 import { saveCard } from './card';
 import {
-  axes, causes, clock, day, deathLine, hits, localHours, momentLine, oclock, seasonName, serverName, some,
+  axes, causes, clock, day, deathLine, hits, killsHidden, localHours, momentLine, oclock, seasonName, serverName, some,
   sortedCounts, span, styles, type Season,
 } from './words';
 
@@ -122,6 +122,7 @@ export function Rewind({ season, name, pick }: { season: Season; name: string | 
   const taken = hits(season.taken), dealt = hits(season.dealt);
   const shot = season.longestShot;
   const guns = season.weapons.slice(0, 5);
+  const hidden = season.servers.filter(killsHidden).map(s => serverName(s.serverId));
   const made = [...sortedCounts(season.placed ?? {}), ...sortedCounts(season.built ?? {})]
     .filter(([item]) => item !== 'other').sort((a, b) => b[1] - a[1]).slice(0, 6);
   const change = season.change;
@@ -167,6 +168,7 @@ export function Rewind({ season, name, pick }: { season: Season; name: string | 
             {season.streak.longest > 2 && ` Your best run was ${season.streak.longest} days in a row.`}
             {season.longestSession && ` The longest sitting went ${span(season.longestSession.seconds)}.`}
           </p>
+          {hidden.length > 0 && <p className="aside">AI kills on {new Intl.ListFormat('en').format(hidden)} don&apos;t show up yet. The server logs leave them out.</p>}
           {season.hoursUtc && Math.max(...season.hoursUtc) > 0 && <Dial hours={localHours(season.hoursUtc)} />}
         </Part>
       )}
@@ -257,7 +259,7 @@ export function Rewind({ season, name, pick }: { season: Season; name: string | 
               <li key={s.serverId}>
                 <span>{serverName(s.serverId)}</span><b>{s.seconds === null ? 'Time unknown' : span(s.seconds)}</b>
                 <Bar value={100 * (s.seconds ?? 0) / Math.max(1, season.servers[0].seconds ?? 1)} />
-                <small>{some(s.kills, 'kill')}, {some(s.deaths, 'death')}</small>
+                <small>{killsHidden(s) && !s.kills ? 'AI kills not logged' : some(s.kills, 'kill')}, {some(s.deaths, 'death')}</small>
               </li>
             ))}
           </ul>

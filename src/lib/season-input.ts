@@ -64,8 +64,8 @@ function validDeath(d: Death, cause: string) {
   if (!only(d, ['at', 'cause', 'evidence', 'weapon', 'animal', 'ammo', 'zone', 'distance', 'faction',
     'assist', 'assistAnimal']) || cause !== d.cause || !labels.evidence.includes(d.evidence)) return false;
   const sources = ['player', 'ai', 'infected', 'animal', 'fall', 'barbedWire'];
-  if (d.evidence === 'explicit' && !['suicide', 'respawn', 'player', 'ai'].includes(cause)) return false;
-  if (d.evidence === 'stats' && !['starvation', 'bleeding', 'dehydration'].includes(cause)) return false;
+  if (d.evidence === 'explicit' && !['suicide', 'respawn', 'player', 'ai', 'infected', 'animal', 'fall', 'barbedWire'].includes(cause)) return false;
+  if (d.evidence === 'stats' && !['starvation', 'bleeding', 'dehydration', 'drowning'].includes(cause)) return false;
   if (['fatalHit', 'recentHit'].includes(d.evidence) && !sources.includes(cause)) return false;
   return (cause === 'unknown') === (d.evidence === 'unknown') &&
     (cause === 'animal') === (d.animal !== undefined) && (d.assist === 'animal') === (d.assistAnimal !== undefined) &&

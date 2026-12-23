@@ -20,7 +20,7 @@ import signal
 import sys
 import time
 from collections import deque
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, replace
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -33,7 +33,7 @@ import yaml
 import season_events
 import season_windows
 
-VERSION = "v0.4.2"
+VERSION = "v0.4.3"
 
 # The date is only in the file header, the log lines just have HH:MM:SS.
 RE_HEADER = re.compile(
@@ -603,6 +603,46 @@ def read_new_lines(path: Path, offset: int) -> Tuple[List[str], int]:
     return lines, offset + complete
 
 
+def quiet_days(server: ServerCfg, state: FileState, lines: List[str], touched: float, clock: str) -> Dict[int, int]:
+    """Lines only have a time on them, so an empty server can lose whole days.
+    The file's own date gives it away. Returns {line number: days to add before it}."""
+    probe = AdmParser(server, replace(state))
+    raw, times, days = None, [], {}
+    for i, line in enumerate(lines):
+        if RE_HEADER.match(line):
+            probe.parse_line(line)
+            raw, times = None, []
+        match = RE_TIME.match(line)
+        if not match or not probe.state.base_date:
+            continue
+        before, dated = probe.state.last_time, probe.state.base_date
+        raw = probe._parse_time(*match.groups())
+        if raw is None:
+            continue
+        h, m, s = map(int, (before or probe.state.last_time).split(":"))
+        gap = raw // 1000 % 86400 - (h * 3600 + m * 60 + s)
+        # The first thing after an empty day is always someone joining.
+        if line.endswith((" is connecting", " is connected")):
+            times.append((gap % 86400 if gap < -3600 else max(gap, 0), i, gap < -3600 and dated == probe.state.base_date))
+    if raw is None or not times:
+        return days
+    missing = round((touched - adm_timestamp(raw, clock) / 1000) / 86400)
+    if not 0 < missing <= 14:  # way off means someone copied the file
+        return days
+    for _, i, backwards in times:
+        if backwards and missing:
+            days[i] = 1
+            missing -= 1
+    if missing:
+        i = max(times)[1]
+        days[i] = days.get(i, 0) + missing
+    return days
+
+
+def add_days(state: FileState, days: int) -> None:
+    state.base_date = (datetime.fromisoformat(state.base_date) + timedelta(days=days)).strftime("%Y-%m-%d")
+
+
 class DiskQueue:
     """Stuff waiting to be sent, one batch per line."""
 
@@ -866,6 +906,9 @@ class Agent:
             offset = fs.offset if fs else 0
             try:
                 lines, new_offset = read_new_lines(path, offset)
+                touched = path.stat().st_mtime
+            except FileNotFoundError:
+                continue
             except PermissionError:
                 logging.error("[%s] Permission denied reading log file: %s", server.id, path)
                 continue
@@ -884,7 +927,10 @@ class Agent:
                                 break
                 except OSError:
                     logging.warning("[%s] Season header unavailable", server.id)
-            for line in lines:
+            skipped = quiet_days(server, parser.state, lines, touched, clock)
+            for i, line in enumerate(lines):
+                if i in skipped:
+                    add_days(parser.state, skipped[i])
                 if replay is not None:
                     try:
                         self._season_line(parser, replay, line, summaries)

@@ -14,9 +14,10 @@ HIT = re.compile(
     r'(?:into (?P<zone>[\w-]+)(?:\(\d+\))? *)?'
     r'(?:for (?P<damage>\d+(?:\.\d+)?) damage(?: \((?P<ammo>[^()]*)\))? *)?'
     r'(?:with (?P<weapon>.+?))?(?: *from (?P<distance>\d+(?:\.\d+)?) meters)?')
-STATS = re.compile(r'died\.(?: Stats> Water: (-?[\d.]+) Energy: (-?[\d.]+) Bleed sources: (\d+))?')
+STATS = re.compile(r'(?:died|(?P<drowned>drowned))\.(?: Stats> Water: (-?[\d.]+) Energy: (-?[\d.]+) Bleed sources: (\d+))?')
 HIT_MS = 30_000
 KO_MS = 600_000
+INFECTED = re.compile(r"(?!.*Sasquatch)(?:Zmb[MF]_|Infected|.*Zombie(?:_|$))")
 
 
 def label(kind, value):
@@ -38,7 +39,7 @@ def prune(state: dict, now_ms: int) -> None:
             entry["hits"] = hits
         else:
             entry.pop("hits", None)
-        for field, age in (("dead", 60_000), ("ko", KO_MS)):
+        for field, age in (("dead", 60_000), ("ko", KO_MS), ("drowning", HIT_MS)):
             if entry.get(field, 0) < now_ms - age:
                 entry.pop(field, None)
         if "dead" not in entry:
@@ -48,7 +49,7 @@ def prune(state: dict, now_ms: int) -> None:
 
 
 def environment(name):
-    if name == "Infected":
+    if INFECTED.match(name):
         return {"cause": "infected"}
     if name in ("FallDamageHealth", "FallDamage"):
         return {"cause": "fall"}
@@ -62,9 +63,11 @@ def environment(name):
 
 
 def stats_cause(match):
-    if match[1]:
+    if match["drowned"]:
+        return "drowning"
+    if match[2]:
         try:
-            water, energy, bleed = map(float, match.groups())
+            water, energy, bleed = map(float, match.group(2, 3, 4))
         except ValueError:
             return "unknown"
         clues = [name for name, yes in (("dehydration", water <= 0), ("starvation", energy <= 0),
@@ -142,11 +145,15 @@ def observe(state: dict, line: str, ts: int, pending=None) -> list[tuple[str, st
         if stats:
             # A fatal hit wins even if another damage line landed in the same second.
             hit = next((h for h in reversed(hits) if h["fatal"]), hits[-1] if hits else None)
-            if hit and hit["facts"]["cause"] != "unknown":
+            if hit and hit["facts"]["cause"] != "unknown" and not stats["drowned"]:
                 facts = dict(hit["facts"], evidence="fatalHit" if hit["fatal"] else "recentHit")
                 return death(with_assist(facts, hits, hit["by"]))
-            cause = stats_cause(stats)
+            cause = "drowning" if 0 <= ts - entry.get("drowning", 0) <= HIT_MS else stats_cause(stats)
             return death(dict(cause=cause, evidence="unknown" if cause == "unknown" else "stats"))
+        if body == "has drowned while unconscious":
+            # They're still alive here and it repeats every tick. It only tells us why, if they do die.
+            state[key] = dict(entry, drowning=ts)
+            return []
         item = re.fullmatch(r"(placed|built) ([^<]+?)(?:<.*| on .+| with .+)?", body)
         if item:
             return [(player, item[1], {"item": label("items", item[2].strip())})]
@@ -162,8 +169,13 @@ def observe(state: dict, line: str, ts: int, pending=None) -> list[tuple[str, st
         facts = {"cause": "player"} if shooter else dict(cause="ai", faction=label("factions", attacker["faction"]))
         tail = tail[attacker.end():]
     else:
-        if killed or not player or tail.startswith(('AI "', 'Player "')):
+        if not player or tail.startswith(('AI "', 'Player "')) or "(id=" in tail or "pos=<" in tail:
             return []
+        if killed:
+            # Killed outright by a zombie, animal or grenade. This is the only line we get.
+            facts = environment(tail)
+            facts["evidence"] = "unknown" if facts["cause"] == "unknown" else "explicit"
+            return death(with_assist(facts, hits, token(tail)))
         parts = re.split(r" (?=into |for )", tail, maxsplit=1)
         if len(parts) != 2:
             return []

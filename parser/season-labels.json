@@ -1,7 +1,7 @@
 {
   "causes": [
     "player", "ai", "infected", "animal", "fall", "barbedWire", "suicide",
-    "respawn", "dehydration", "starvation", "bleeding", "unknown"
+    "respawn", "drowning", "dehydration", "starvation", "bleeding", "unknown"
   ],
   "evidence": ["explicit", "fatalHit", "recentHit", "stats", "unknown"],
   "animals": [

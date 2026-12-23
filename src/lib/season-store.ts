@@ -7,8 +7,8 @@ import type { SeasonBatch, Summary } from '@/lib/season-input';
 type Document = { version: number; totals: Totals };
 
 function keys(season: Season, id: string) {
-  // v2 because the seasons moved to match the wipes.
-  const prefix = 'cdn:season:v2:{' + season.id + '}:';
+  // v3 because we counted every death again from the logs.
+  const prefix = 'cdn:season:v3:{' + season.id + '}:';
   // Stable across session-secret changes. An erase must survive key rotation.
   const member = createHash('sha256').update(prefix + id).digest('base64url');
   return { member, player: prefix + member, indexes: [prefix + 'seconds', prefix + 'kills'] };

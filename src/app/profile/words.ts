@@ -44,6 +44,10 @@ export const styles: Record<string, [string, string]> = {
   regular: ['The Regular', 'The trader knows your order by now.'],
 };
 
+// VPPAdminTools keeps AI kills out of the logs on these, so we never see them.
+const quiet = ['chernarus-modded', 'chernarus-noob', 'walking-dead'];
+export const killsHidden = (s: { serverId: string }) => quiet.includes(s.serverId);
+
 export const axes: [string, string][] = [
   ['pvp', 'Kills on players'], ['range', 'Kills from 300 m+'], ['headshots', 'Headshots'],
   ['recovery', 'Got back up after a knockout'], ['night', 'Played midnight to 6 am UTC'],
@@ -52,7 +56,7 @@ export const axes: [string, string][] = [
 export const causes: Record<string, string> = {
   player: 'Another player', ai: 'AI', infected: 'Infected', animal: 'Wildlife', fall: 'Falling',
   barbedWire: 'Barbed wire', suicide: 'By your own hand', respawn: 'Hit respawn',
-  dehydration: 'Thirst', starvation: 'Hunger', bleeding: 'Bled out', unknown: "Logs didn't say",
+  drowning: 'Drowning', dehydration: 'Thirst', starvation: 'Hunger', bleeding: 'Bled out', unknown: "Logs didn't say",
 };
 
 const zone = (z?: string) => z && z !== 'other' ? ', right in the ' + z.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : '';
@@ -71,6 +75,7 @@ export function deathLine(d: Death) {
     case 'barbedWire': return 'Barbed wire. Honestly.';
     case 'suicide': return 'You took yourself out.';
     case 'respawn': return 'Hit respawn and started over.';
+    case 'drowning': return 'Went for a swim. Stayed there.';
     case 'dehydration': return 'Forgot to drink.';
     case 'starvation': return 'Forgot to eat.';
     case 'bleeding': return 'Bled out before the bandage.';

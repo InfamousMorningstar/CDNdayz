@@ -1,5 +1,6 @@
 """Whole service scans with fake IDs and a disconnected transport."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -10,7 +11,7 @@ import requests
 import season_events
 
 from parser import (AdmParser, Agent, AgentCfg, Config, FileState, ServerCfg, WebsiteCfg,
-                    load_config, load_state, save_seasons, save_state, season_path)
+                    load_config, load_state, save_seasons, save_state, season_path, quiet_days)
 
 PLAYER = 'A' * 43 + '='
 SUBJECT = f'Player "Private" (id={PLAYER} pos=<12,34,56>)'
@@ -133,6 +134,69 @@ class ReplayTest(unittest.TestCase):
             feed.flush()
         self.assertEqual(feed.session.post.call_count, 2)
         self.assertEqual(len(feed.queue.path.read_text().splitlines()), 7)
+
+    def deaths(self, *lines):
+        self.path.write_text(HEADER + f'23:50:00 | {SUBJECT} is connected\n' + ''.join(line + '\n' for line in lines))
+        rows = self.rows(self.scan(MIDNIGHT + 60))
+        causes = {}
+        for row in rows:
+            for cause, n in row.get('causes', {}).items():
+                causes[cause] = causes.get(cause, 0) + n
+        self.assertEqual(sum(r.get('counts', {}).get('sessions', 0) for r in rows), 1)
+        return causes
+
+    def test_empty_server_does_not_lose_days(self):
+        away = 2 * 86400
+        self.path.write_text(HEADER)
+        os.utime(self.path, (MIDNIGHT - 600,) * 2)
+        self.scan(MIDNIGHT - 500)
+        with self.path.open('a') as log:
+            log.write(f'23:55:00 | {SUBJECT} is connected\n')
+        os.utime(self.path, (MIDNIGHT + away - 300,) * 2)
+        self.scan(MIDNIGHT + away - 290)
+        with self.path.open('a') as log:
+            log.write(f'23:59:00 | {SUBJECT} has been disconnected\n')
+        os.utime(self.path, (MIDNIGHT + away - 60,) * 2)
+        rows = self.rows(self.scan(MIDNIGHT + away + 65))
+        self.assertEqual([(r['ts'], r['hours'], r['through']) for r in rows], [((MIDNIGHT + away - 300) * 1000, {'23': 240}, 3)])
+
+    def test_reading_it_all_at_once_finds_the_same_days(self):
+        # 13:00 then 09:00 is the next day, and then two days with nobody on.
+        lines = ['AdminLog started on 2026-01-01 at 12:59:00', '13:00:00 | a', '09:00:00 | b is connecting', '09:30:00 | c', '10:00:00 | d']
+        begin = 1767225600
+        for days, want in ((1, {2: 1}), (3, {2: 3}), (0, {}), (40, {})):
+            state = FileState(path='x')
+            self.assertEqual(quiet_days(self.server, state, lines, begin + days * 86400 + 36000, 'utc'), want)
+            self.assertIsNone(state.base_date)
+        # A long quiet stretch while someone is on isn't an empty server.
+        self.assertEqual(quiet_days(self.server, FileState(path='x'), [lines[0], '13:00:00 | a is connected', '20:00:00 | a is hit',
+                                    '21:00:00 | b is connecting', '21:01:00 | b'], begin + 86400 + 75660, 'utc'), {3: 1})
+        self.assertEqual(quiet_days(self.server, FileState(path='x'), [lines[0], '13:00:00 | a has been disconnected'],
+                                    begin + 86400 + 46800, 'utc'), {})
+
+    def test_every_way_the_log_says_someone_died(self):
+        dead = SUBJECT.replace(' (id', ' (DEAD) (id')
+        self.assertEqual(self.deaths(f'23:55:00 | {dead} killed by ZmbM_PrisonerSkinny',
+                                     f'23:55:20 | {SUBJECT} is connected'), {'infected': 1})
+        for line, cause in (('killed by Candy_ZombieKing_Zombie', 'infected'), ('killed by InfectedSoldierHardJMC', 'infected'),
+                            ('killed by Animal_HMG_Bear_Cocaine_T5', 'animal'), ('killed by Animal_Sasquatch_Normal', 'animal'),
+                            ('killed by FallDamageHealth', 'fall'),
+                            ('killed by 6-M7 Frag Grenade', 'unknown'), ('killed by  with Fireplace', 'unknown'),
+                            ('drowned. Stats> Water: 1 Energy: 1 Bleed sources: 0', 'drowning')):
+            self.setUp()
+            self.assertEqual(self.deaths(f'23:55:00 | {dead} {line}'), {cause: 1}, line)
+
+    def test_drowning_line_is_not_a_death_but_says_why(self):
+        going = [f'23:55:{s:02} | {SUBJECT} has drowned while unconscious' for s in range(9)]
+        self.assertEqual(self.deaths(*going, f'23:56:00 | {SUBJECT} regained consciousness'), {})
+        self.setUp()
+        died = SUBJECT.replace(' (id', ' (DEAD) (id') + ' died. Stats> Water: 900 Energy: 900 Bleed sources: 0'
+        self.assertEqual(self.deaths(*going, f'23:55:09 | {died}'), {'drowning': 1})
+
+    def test_a_dead_hit_with_no_death_line_does_not_count(self):
+        # Real logs have these on people who keep on playing.
+        dead = SUBJECT.replace(' (id', ' (DEAD) (id')
+        self.assertEqual(self.deaths(f'23:55:00 | {dead}[HP: 0] hit by Infected into Torso(1) for 9 damage (MeleeInfected)'), {})
 
     def test_late_kill_line_gets_its_credit_once(self):
         attacker = SUBJECT.replace(PLAYER, 'B' * 43 + '=')

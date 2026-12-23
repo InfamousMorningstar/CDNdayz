@@ -71,6 +71,16 @@ test('strict input rejects extra text, identifiers, nested unknowns, duplicates,
   assert.equal(parseSeasonBatch('{', now), null);
 });
 
+test('every death the parser can send gets in', () => {
+  const at = ts + 5000;
+  for (const [cause, evidence] of [['infected', 'explicit'], ['animal', 'explicit'], ['fall', 'explicit'], ['barbedWire', 'explicit'], ['drowning', 'stats']]) {
+    const death = { ...row, assists: undefined, animals: cause === 'animal' ? { Wolf: 1 } : undefined, causes: { [cause]: 1 }, examples: { [cause]: { at, cause, evidence, ...(cause === 'animal' && { animal: 'Wolf' }) } } };
+    assert.ok(parse({ serverId: 'namalsk', events: [death] }), cause);
+  }
+  const wrong = { ...row, assists: undefined, causes: { drowning: 1 }, examples: { drowning: { at, cause: 'drowning', evidence: 'explicit' } } };
+  assert.equal(parse({ serverId: 'namalsk', events: [wrong] }), null);
+});
+
 test('the previous day may receive time but cannot receive combat from a later window', () => {
   const credit = { playerId, ts, last: ts + 1000, source: ts, bucket: ts + 86400000, hours: { 0: 2 } };
   assert.deepEqual(parse(batch(credit)), batch(credit));
